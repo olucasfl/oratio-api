@@ -7,13 +7,13 @@ const DAY_MS = 1000 * 60 * 60 * 24;
 describe('ActivityService', () => {
   let service: ActivityService;
   let prisma: {
-    spiritualStats: { findUnique: jest.Mock; upsert: jest.Mock };
+    spiritualStats: { findUnique: jest.Mock; upsert: jest.Mock; updateMany: jest.Mock };
     userActivity: { create: jest.Mock };
   };
 
   beforeEach(async () => {
     prisma = {
-      spiritualStats: { findUnique: jest.fn(), upsert: jest.fn() },
+      spiritualStats: { findUnique: jest.fn(), upsert: jest.fn(), updateMany: jest.fn() },
       userActivity: { create: jest.fn() },
     };
 
@@ -128,6 +128,37 @@ describe('ActivityService', () => {
       prisma.userActivity.create.mockResolvedValue(created);
 
       await expect(service.log('user-1', 'PRAYER', 'Oração rezada')).resolves.toBe(created);
+    });
+  });
+
+  describe('resetBrokenStreaks', () => {
+    it('zera quem não entrou desde antes de ontem (Brasília)', async () => {
+      prisma.spiritualStats.updateMany.mockResolvedValue({ count: 7 });
+      await expect(service.resetBrokenStreaks()).resolves.toBe(7);
+      expect(prisma.spiritualStats.updateMany).toHaveBeenCalledWith({
+        where: {
+          prayerStreak: { gt: 0 },
+          OR: [{ lastLoginDate: { lt: expect.any(Date) } }, { lastLoginDate: null }],
+        },
+        data: { prayerStreak: 0 },
+      });
+    });
+
+    it('não lança se o banco falhar', async () => {
+      prisma.spiritualStats.updateMany.mockRejectedValue(new Error('db down'));
+      await expect(service.resetBrokenStreaks()).resolves.toBe(0);
+    });
+  });
+
+  describe('getStartOfYesterdayBrazil', () => {
+    it('à 00:00 de 21/12 em Brasília, o corte é 00:00 de 20/12', () => {
+      const cutoff = service.getStartOfYesterdayBrazil(new Date('2026-12-21T03:00:00Z'));
+      expect(cutoff.toISOString()).toBe('2026-12-20T03:00:00.000Z');
+    });
+
+    it('vira o ano certo', () => {
+      const cutoff = service.getStartOfYesterdayBrazil(new Date('2027-01-01T03:00:00Z'));
+      expect(cutoff.toISOString()).toBe('2026-12-31T03:00:00.000Z');
     });
   });
 });
