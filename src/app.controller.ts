@@ -31,11 +31,6 @@ export class AppController {
     }
   }
 
-  @Get('__test-crash')
-  testCrash() {
-    throw new Error('Erro simulado pra testar a aba Sistema');
-  }
-
   @Get('admin/system')
   @UseGuards(JwtAuthGuard, AdminGuard)
   async getSystemStatus(@Req() req: any) {

@@ -604,7 +604,7 @@ describe('AuthService', () => {
       expect(prisma.user.update).toHaveBeenCalledWith({
         where: { id: 'user-1' },
         data: {
-          passwordResetToken: expect.any(String),
+          passwordResetToken: expect.stringMatching(/^sha256:/),
           passwordResetExpires: expect.any(Date),
         },
       });

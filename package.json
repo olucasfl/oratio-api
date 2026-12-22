@@ -17,7 +17,10 @@
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-    "test:e2e": "jest --config ./test/jest-e2e.json"
+    "test:e2e": "jest --config ./test/jest-e2e.json",
+    "openapi": "nest build -c nest-cli.openapi.json && node test/openapi/generate.js",
+    "openapi:check": "nest build -c nest-cli.openapi.json && node test/openapi/generate.js --check",
+    "test:contract": "jest -c test/contract/jest-contract.json --runInBand"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",
@@ -52,6 +55,7 @@
     "@eslint/js": "^9.18.0",
     "@nestjs/cli": "^11.0.0",
     "@nestjs/schematics": "^11.0.0",
+    "@nestjs/swagger": "^11.4.8",
     "@nestjs/testing": "^11.0.1",
     "@types/bcrypt": "^6.0.0",
     "@types/express": "^5.0.0",

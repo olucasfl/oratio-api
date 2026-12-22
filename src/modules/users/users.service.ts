@@ -12,6 +12,7 @@ import { CreateUserDto } from './dto/create-user.dto';
 import * as bcrypt from 'bcrypt';
 import { randomBytes, createHash, timingSafeEqual } from 'crypto';
 import { MailService } from '../mail/mail.service';
+import { hashEmailToken } from '../auth/utils/email-token.util';
 import { AppType } from 'src/enums/app-type.enum';
 import { AuthService } from '../auth/auth.service';
 import { LEGAL_TERMS_VERSION } from './legal-terms-version';
@@ -62,7 +63,7 @@ export class UsersService {
         email,
         password: hashedPassword,
         emailVerified: false,
-        emailVerificationToken: token,
+        emailVerificationToken: hashEmailToken(token),
         emailVerificationTokenExpires: expires,
         // Grava na MESMA escrita — não uma chamada separada depois. A conta
         // nasce sem sessão (cadastro por senha exige verificar o email antes
@@ -430,7 +431,7 @@ export class UsersService {
       where: { id: userId },
       data: {
         pendingEmail: email,
-        pendingEmailToken: token,
+        pendingEmailToken: hashEmailToken(token),
         pendingEmailExpires: expires,
       },
     });

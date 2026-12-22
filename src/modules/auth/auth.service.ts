@@ -9,6 +9,7 @@ import { MailService } from '../mail/mail.service';
 import { Response } from 'express';
 import { AppType } from 'src/enums/app-type.enum';
 import { parseDeviceLabel, resolveLocation } from './utils/session-info.util';
+import { emailTokenCandidates, hashEmailToken } from './utils/email-token.util';
 
 export interface DeviceInfo {
   userAgent?: string;
@@ -593,7 +594,7 @@ export class AuthService {
 
     const user = await this.prisma.user.findFirst({
       where: {
-        emailVerificationToken: token,
+        emailVerificationToken: { in: emailTokenCandidates(token) },
       },
     });
 
@@ -644,7 +645,7 @@ export class AuthService {
   async confirmEmailChange(token: string) {
 
     const user = await this.prisma.user.findFirst({
-      where: { pendingEmailToken: token },
+      where: { pendingEmailToken: { in: emailTokenCandidates(token) } },
     });
 
     if (!user || !user.pendingEmail) {
@@ -696,7 +697,7 @@ export class AuthService {
     await this.prisma.user.update({
       where: { id: user.id },
       data: {
-        emailVerificationToken: token,
+        emailVerificationToken: hashEmailToken(token),
         emailVerificationTokenExpires: expires,
       },
     });
@@ -759,7 +760,7 @@ async requestPasswordReset(email: string, app?: string) {
   await this.prisma.user.update({
     where: { id: user.id },
     data: {
-      passwordResetToken: token,
+      passwordResetToken: hashEmailToken(token),
       passwordResetExpires: expires
     }
   });
@@ -772,7 +773,7 @@ async resetPassword(token: string, password: string) {
 
   const user = await this.prisma.user.findFirst({
     where: {
-      passwordResetToken: token,
+      passwordResetToken: { in: emailTokenCandidates(token) },
       passwordResetExpires: {
         gt: new Date()
       }

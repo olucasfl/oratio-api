@@ -53,12 +53,6 @@ describe('AppController', () => {
     });
   });
 
-  describe('testCrash', () => {
-    it('always throws — used to exercise the admin error panel', () => {
-      expect(() => controller.testCrash()).toThrow('Erro simulado pra testar a aba Sistema');
-    });
-  });
-
   describe('getSystemStatus', () => {
     it('rejects a request with no authenticated user', async () => {
       await expect(controller.getSystemStatus({ user: undefined })).rejects.toBeInstanceOf(
