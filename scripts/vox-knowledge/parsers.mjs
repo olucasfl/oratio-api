@@ -243,3 +243,25 @@ export function parseCic(texto) {
   for (let n = 1; n <= 2865; n++) if (!have.has(n)) missing.push(n)
   return { records, missing, anomalias }
 }
+
+export const FONTE_BIBLIA = "Bíblia Sagrada, edição Ave-Maria (texto do app Oratio)"
+
+/* Um registro por capítulo: ref "São João 14", texto "[1] …\n[2] …". Livros na ordem do JSON (AT depois NT). */
+export function parseBiblia(json) {
+  const records = []
+  const livros = [...json.antigoTestamento, ...json.novoTestamento]
+  livros.forEach((livro, li) => {
+    const testamento = li < json.antigoTestamento.length ? "Antigo Testamento" : "Novo Testamento"
+    for (const cap of livro.capitulos) {
+      records.push({
+        documento: "BIBLIA",
+        ref: `${livro.nome} ${cap.capitulo}`,
+        ordem: li * 1000 + cap.capitulo,
+        contexto: `${testamento} > ${livro.nome}`,
+        texto: cap.versiculos.map((v) => `[${v.versiculo}] ${String(v.texto).replace(/\s+/g, " ").trim()}`).join("\n"),
+        fonte: FONTE_BIBLIA,
+      })
+    }
+  })
+  return { records, livros: livros.length }
+}

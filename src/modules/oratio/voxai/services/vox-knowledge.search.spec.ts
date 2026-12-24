@@ -3,7 +3,7 @@ import { buildIndex, formatKnowledgeSection, parseExplicitRefs, search, type Kno
 // Texto SINTÉTICO (não é o código oficial): só exercita a mecânica de busca.
 const rec = (documento: string, ordem: number, texto: string, contexto = 'Contexto'): KnowledgeRecord => ({
   documento,
-  ref: documento === 'CDC' ? `can. ${ordem}` : `IGMR ${ordem}`,
+  ref: documento === 'CDC' ? `can. ${ordem}` : documento === 'CIC' ? `CIC ${ordem}` : `IGMR ${ordem}`,
   ordem,
   contexto,
   texto,
@@ -17,6 +17,11 @@ const records = [
   rec('IGMR', 372, 'As Missas rituais são proibidas nos domingos do Advento, da Quaresma e da Páscoa e nas solenidades.', 'Missas rituais'),
   rec('IGMR', 11, 'O Concílio de Trento reconheceu o valor catequético da celebração em língua vernácula.', 'Proêmio'),
 ];
+records.push(
+  { documento: 'BIBLIA', ref: 'São João 14', ordem: 3014, contexto: 'Novo Testamento > São João', fonte: 'Fonte de teste',
+    texto: '[1] Não se perturbe o vosso coração.\n[5] Disse Tomé.\n[6] Jesus lhe respondeu: Eu sou o caminho, a verdade e a vida.\n[7] Se me conhecêsseis.' },
+  rec('CIC', 1030, 'Os que morrem na graça e na amizade de Deus, mas não de todo purificados, sofrem uma purificação.', 'Purgatório'),
+);
 const idx = buildIndex(records);
 
 describe('vox-knowledge.search', () => {
@@ -35,6 +40,23 @@ describe('vox-knowledge.search', () => {
     expect(parseExplicitRefs('Catecismo, §2558')).toEqual([{ documento: 'CIC', ordem: 2558 }]);
     expect(parseExplicitRefs('parágrafo 1030 do Catecismo')).toEqual([{ documento: 'CIC', ordem: 1030 }]);
     expect(parseExplicitRefs('Catecismo 9999')).toEqual([]);
+  });
+
+  it('busca o versículo da Bíblia por referência e recorta só os versículos pedidos', () => {
+    const [h] = search(idx, 'O que diz Jo 14,6?');
+    expect(h.rec.ref).toBe('São João 14,6');
+    expect(h.rec.texto).toContain('caminho, a verdade e a vida');
+    expect(h.rec.texto).not.toContain('Tomé');
+    const [r] = search(idx, 'Jo 14,6-7');
+    expect(r.rec.texto).toContain('[7]');
+  });
+
+  it('a Bíblia não entra na busca por assunto', () => {
+    expect(search(idx, 'Jesus caminho verdade vida')).toEqual([]);
+  });
+
+  it('acha o Catecismo por número', () => {
+    expect(search(idx, 'o que diz o CIC 1030?')[0].rec.ref).toBe('CIC 1030');
   });
 
   it('ignora número fora da obra (cânon 9999, IGMR 500)', () => {
