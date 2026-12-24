@@ -8,7 +8,7 @@ import { PrismaService } from "src/prisma/prisma.service"
 import { VoxAiDto } from "./dto/voxai.dto"
 import { VOX_IDENTITY, VOX_PROFILES, VOX_PROFILE_KEYS, resolveVoxProfile } from "./prompts/vox.prompt"
 import { VOX_APP_MAP, buildLinkGuidance } from "./prompts/app-map"
-import { VOX_CITATION_RULES, VOX_FINAL_REMINDER, HISTORY_MESSAGES, capHistory, pickTemperature } from "./prompts/vox.rules"
+import { VOX_CITATION_RULES, VOX_FINAL_REMINDER, VOX_NORM_MODE, isNormQuestion, HISTORY_MESSAGES, capHistory, pickTemperature } from "./prompts/vox.rules"
 import { VoxKnowledgeService } from "./services/vox-knowledge.service"
 import { findInvalidCitations } from "./utils/citation-check"
 import { contentFilter } from "./filters/vox.content-filter"
@@ -126,6 +126,7 @@ ${evangelho?.texto?.slice(0, 800)}
   liturgySection: string
   knowledgeSection?: string
   linkGuidance?: string
+  normMode?: boolean
  }): string {
 
   const profile = resolveVoxProfile(args.profileKey)
@@ -138,7 +139,7 @@ ${args.liturgySection}${args.knowledgeSection ?? ""}`
   // Ordem: identidade → fontes/mapa/regras → PERFIL (estilo e tamanho) → lembrete curto de rigor.
   // O perfil precisa continuar sendo a última instrução de FORMATO (contrato de vox.prompt.ts); as regras
   // longas vêm antes dele, e só um lembrete de uma linha de citação vem depois.
-  const regras = `${VOX_APP_MAP}${args.linkGuidance ?? ""}${VOX_CITATION_RULES}`
+  const regras = `${VOX_APP_MAP}${args.linkGuidance ?? ""}${VOX_CITATION_RULES}${args.normMode ? VOX_NORM_MODE : ""}`
   return profile.systemAppend
    ? `${base}${regras}
 
@@ -459,7 +460,8 @@ ${liturgySummarized}
     brazilToday,
     liturgySection,
     knowledgeSection,
-    linkGuidance: buildLinkGuidance(history, data.message)
+    linkGuidance: buildLinkGuidance(history, data.message),
+    normMode: isNormQuestion(data.message, knowledgeSection.length > 0)
    })
 
    const response = await axios.post(
@@ -763,7 +765,8 @@ ${liturgySummarized}
     brazilToday,
     liturgySection,
     knowledgeSection,
-    linkGuidance: buildLinkGuidance(history, data.message)
+    linkGuidance: buildLinkGuidance(history, data.message),
+    normMode: isNormQuestion(data.message, knowledgeSection.length > 0)
    })
 
    const requestPayload = {
