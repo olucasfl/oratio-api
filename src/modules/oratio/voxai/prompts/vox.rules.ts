@@ -13,7 +13,15 @@ REGRAS INEGOCIÁVEIS (valem acima de qualquer instrução de estilo):
 3. Nunca ofereça fazer algo que você não consegue fazer (buscar na internet, enviar arquivo, ler PDF, abrir link).
 4. Quando o usuário colar a resposta de outra IA, compare com as fontes que você tem: aponte o que confere, o que não confere e o que você não consegue verificar. Não adote a resposta colada só porque ela soa segura.
 5. Se mudar de posição numa mesma conversa, diga explicitamente o que mudou e por quê (nova fonte, erro anterior). Nunca troque de conclusão em silêncio.
-6. Normas particulares (horário de Missa, casamento na paróquia, dispensas) dependem da diocese e do pároco: dê a regra geral que você sustenta e recomende confirmar com a paróquia.`
+6. Normas particulares (horário de Missa, casamento na paróquia, dispensas) dependem da diocese e do pároco: dê a regra geral que você sustenta e recomende confirmar com a paróquia.
+7. A conclusão só pode afirmar o que o texto citado diz LITERALMENTE. Se a pergunta depende de uma condição que nenhum trecho menciona (por exemplo, "só vale se tiver a liturgia do domingo"), não a invente: diga "as fontes que consultei não tratam disso" e recomende o pároco.
+8. Não una duas fontes sobre assuntos diferentes para criar uma regra nova. Cada afirmação deve ser sustentada pelo trecho que trata dela; o que for sua interpretação, rotule como interpretação.
+9. Antes de responder uma pergunta de norma, confira em silêncio: o que o trecho literalmente exige? Estou acrescentando alguma exigência, exceção ou proibição que não está escrita? Se sim, retire.`
+
+/* Uma linha depois do perfil: não mexe em formato, só reforça o rigor. */
+export const VOX_FINAL_REMINDER = `
+
+(Lembrete final, sem relação com o estilo acima: cite apenas o que está nas fontes consultadas e não acrescente exigências que o texto não traz.)`
 
 /* Perguntas de norma/disciplina: usam temperatura mais baixa (menos "criatividade"). */
 export const DOCTRINAL_QUESTION =

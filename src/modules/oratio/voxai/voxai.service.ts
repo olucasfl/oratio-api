@@ -8,7 +8,7 @@ import { PrismaService } from "src/prisma/prisma.service"
 import { VoxAiDto } from "./dto/voxai.dto"
 import { VOX_IDENTITY, VOX_PROFILES, VOX_PROFILE_KEYS, resolveVoxProfile } from "./prompts/vox.prompt"
 import { VOX_APP_MAP, buildLinkGuidance } from "./prompts/app-map"
-import { VOX_CITATION_RULES, HISTORY_MESSAGES, capHistory, pickTemperature } from "./prompts/vox.rules"
+import { VOX_CITATION_RULES, VOX_FINAL_REMINDER, HISTORY_MESSAGES, capHistory, pickTemperature } from "./prompts/vox.rules"
 import { VoxKnowledgeService } from "./services/vox-knowledge.service"
 import { findInvalidCitations } from "./utils/citation-check"
 import { contentFilter } from "./filters/vox.content-filter"
@@ -40,7 +40,7 @@ export class VoxAiService{
 
  private url = "https://api.openai.com/v1/chat/completions"
 
- private model = "gpt-4.1-mini"
+ private model = process.env.VOX_MODEL || "gpt-4.1-mini"
 
  // Conexão HTTPS reaproveitada entre requisições (keep-alive) em vez de
  // abrir um socket TLS novo para a OpenAI a cada mensagem.
@@ -135,14 +135,15 @@ ${evangelho?.texto?.slice(0, 800)}
 Data atual (Brasil): ${args.brazilToday}
 ${args.liturgySection}${args.knowledgeSection ?? ""}`
 
-  const withProfile = profile.systemAppend
-   ? `${base}
+  // Ordem: identidade → fontes/mapa/regras → PERFIL (estilo e tamanho) → lembrete curto de rigor.
+  // O perfil precisa continuar sendo a última instrução de FORMATO (contrato de vox.prompt.ts); as regras
+  // longas vêm antes dele, e só um lembrete de uma linha de citação vem depois.
+  const regras = `${VOX_APP_MAP}${args.linkGuidance ?? ""}${VOX_CITATION_RULES}`
+  return profile.systemAppend
+   ? `${base}${regras}
 
-${profile.systemAppend}`
-   : base
-
-  // As regras de citação vão por último de propósito (o modelo pesa mais o fim do prompt).
-  return `${withProfile}${VOX_APP_MAP}${args.linkGuidance ?? ""}${VOX_CITATION_RULES}`
+${profile.systemAppend}${VOX_FINAL_REMINDER}`
+   : `${base}${regras}${VOX_FINAL_REMINDER}`
  }
 
  /* =========================
