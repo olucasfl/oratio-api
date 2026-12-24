@@ -7,6 +7,9 @@ import { PrismaService } from "src/prisma/prisma.service"
 
 import { VoxAiDto } from "./dto/voxai.dto"
 import { VOX_IDENTITY, VOX_PROFILES, VOX_PROFILE_KEYS, resolveVoxProfile } from "./prompts/vox.prompt"
+import { VOX_CITATION_RULES, HISTORY_MESSAGES, capHistory, pickTemperature } from "./prompts/vox.rules"
+import { VoxKnowledgeService } from "./services/vox-knowledge.service"
+import { findInvalidCitations } from "./utils/citation-check"
 import { contentFilter } from "./filters/vox.content-filter"
 import { VoxRateLimiter } from "./guards/vox.rate-limiter"
 import { LiturgicalCalendarService } from "./services/liturgical-calendar.service"
@@ -26,7 +29,8 @@ export class VoxAiService{
   private rateLimiter: VoxRateLimiter,
   private prisma: PrismaService,
   private liturgicalCalendarService: LiturgicalCalendarService,
-  private activityService: ActivityService
+  private activityService: ActivityService,
+  private knowledgeService: VoxKnowledgeService
  ){}
 
  private readonly logger = new Logger(VoxAiService.name)
@@ -103,10 +107,23 @@ ${evangelho?.texto?.slice(0, 800)}
     o systemAppend do perfil (quando existe) vai POR ÚLTIMO, como a
     instrução mais recente sobre formato/tom. A identidade continua valendo.
  ========================= */
+ /* Métrica de alucinação: registra citação numericamente impossível (não altera a resposta). */
+ private auditCitations(text: string){
+  try{
+   const bad = findInvalidCitations(text)
+   if(bad.length){
+    this.logger.warn(`Citação impossível na resposta do Vox: ${bad.map(b => `${b.obra} ${b.numero}`).join(", ")}`)
+   }
+  }catch{
+   // auditoria nunca pode quebrar a resposta
+  }
+ }
+
  private buildSystemPrompt(args: {
   profileKey: string | null
   brazilToday: string
   liturgySection: string
+  knowledgeSection?: string
  }): string {
 
   const profile = resolveVoxProfile(args.profileKey)
@@ -114,13 +131,16 @@ ${evangelho?.texto?.slice(0, 800)}
   const base = `${VOX_IDENTITY}
 
 Data atual (Brasil): ${args.brazilToday}
-${args.liturgySection}`
+${args.liturgySection}${args.knowledgeSection ?? ""}`
 
-  return profile.systemAppend
+  const withProfile = profile.systemAppend
    ? `${base}
 
 ${profile.systemAppend}`
    : base
+
+  // As regras de citação vão por último de propósito (o modelo pesa mais o fim do prompt).
+  return `${withProfile}${VOX_CITATION_RULES}`
  }
 
  /* =========================
@@ -333,15 +353,15 @@ Frase: "${message}"`
    const historyMessages = await this.prisma.message.findMany({
     where:{ conversationId: data.conversationId },
     orderBy:{ createdAt:"desc" },
-    take:6
+    take:HISTORY_MESSAGES
    })
 
-   const history = historyMessages
+   const history = capHistory(historyMessages
     .reverse()
     .map(m => ({
      role: m.role as "user" | "assistant",
      content: m.content
-    }))
+    })))
 
    const existing = await this.prisma.message.findFirst({
     where:{
@@ -429,10 +449,13 @@ ${liturgySummarized}
    const profileKey = voxUser?.voxProfile ?? null
    const profile = resolveVoxProfile(profileKey)
 
+   const knowledgeSection = await this.knowledgeService.sectionFor(data.message)
+
    const systemPrompt = this.buildSystemPrompt({
     profileKey,
     brazilToday,
-    liturgySection
+    liturgySection,
+    knowledgeSection
    })
 
    const response = await axios.post(
@@ -444,7 +467,8 @@ ${liturgySummarized}
       ...history,
       { role:"user", content: data.message }
      ],
-     max_tokens: profile.maxTokens
+     max_tokens: profile.maxTokens,
+     temperature: pickTemperature(data.message)
     },
     {
      headers: this.headers,
@@ -468,6 +492,8 @@ ${liturgySummarized}
      `[tokens] conversation=${data.conversationId} profile=${profile.key} prompt=${usage.prompt_tokens} completion=${usage.completion_tokens} total=${usage.total_tokens}`
     )
    }
+
+   this.auditCitations(text)
 
    const isFirstMessage = !conversation.hasMessages
 
@@ -651,15 +677,15 @@ ${liturgySummarized}
    const historyMessages = await this.prisma.message.findMany({
     where:{ conversationId: data.conversationId },
     orderBy:{ createdAt:"desc" },
-    take:6
+    take:HISTORY_MESSAGES
    })
 
-   const history = historyMessages
+   const history = capHistory(historyMessages
     .reverse()
     .map(m => ({
      role: m.role as "user" | "assistant",
      content: m.content
-    }))
+    })))
 
    const existing = await this.prisma.message.findFirst({
     where:{
@@ -726,10 +752,13 @@ ${liturgySummarized}
    const profileKey = voxUser?.voxProfile ?? null
    const profile = resolveVoxProfile(profileKey)
 
+   const knowledgeSection = await this.knowledgeService.sectionFor(data.message)
+
    const systemPrompt = this.buildSystemPrompt({
     profileKey,
     brazilToday,
-    liturgySection
+    liturgySection,
+    knowledgeSection
    })
 
    const requestPayload = {
@@ -740,6 +769,7 @@ ${liturgySummarized}
      { role:"user", content: data.message }
     ],
     max_tokens: profile.maxTokens,
+    temperature: pickTemperature(data.message),
     stream: true
    }
 
@@ -835,6 +865,8 @@ ${liturgySummarized}
    }
 
    const isFirstMessage = !conversation.hasMessages
+
+   this.auditCitations(fullText)
 
    await this.prisma.$transaction([
 
