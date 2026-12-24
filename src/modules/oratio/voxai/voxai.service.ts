@@ -8,11 +8,12 @@ import { PrismaService } from "src/prisma/prisma.service"
 import { VoxAiDto } from "./dto/voxai.dto"
 import { VOX_IDENTITY, VOX_PROFILES, VOX_PROFILE_KEYS, resolveVoxProfile } from "./prompts/vox.prompt"
 import { VOX_APP_MAP, buildLinkGuidance } from "./prompts/app-map"
+import { CRISE } from "./prompts/app-map"
 import { DOCTRINAL_QUESTION, VOX_CITATION_RULES, VOX_FINAL_REMINDER, VOX_NORM_MODE, isNormQuestion, HISTORY_MESSAGES, capHistory, pickTemperature } from "./prompts/vox.rules"
 import { VoxKnowledgeService } from "./services/vox-knowledge.service"
-import { VoxAppGuideService } from "./services/vox-app-guide.service"
+import { VoxAppGuideService, formatRecommendedPrayers } from "./services/vox-app-guide.service"
 import { findInvalidCitations } from "./utils/citation-check"
-import { ANALYST_SYSTEM, PLANNER_SYSTEM, buildAnalystUser, formatAnalysisForPrompt, parseAnalysis, parsePlan, planToQuery, verifyQuotes } from "./utils/norm-analysis"
+import { ANALYST_SYSTEM, PLANNER_SYSTEM, buildAnalystUser, formatAnalysisForPrompt, parseAnalysis, parsePlan, planToQuery, verifyQuotes, type SearchPlan } from "./utils/norm-analysis"
 import { formatKnowledgeSection, type KnowledgeHit } from "./services/vox-knowledge.search"
 import { contentFilter } from "./filters/vox.content-filter"
 import { VoxRateLimiter } from "./guards/vox.rate-limiter"
@@ -116,16 +117,20 @@ ${evangelho?.texto?.slice(0, 800)}
  /* Etapa 1 de uma pergunta de norma: busca as fontes e, se houver, um analista lê só elas e devolve o que dizem
     e o que NÃO dizem; as citações são conferidas por código antes de entrar no prompt da resposta. Nunca lança. */
  private async prepareKnowledge(message: string){
-  // Pergunta de norma: o modelo forte planeja a busca (termos oficiais + referências prováveis) antes de procurar.
-  const plano = DOCTRINAL_QUESTION.test(message) ? await this.planSearch(message) : ""
-  const hits: KnowledgeHit[] = plano
-   ? ((await this.knowledgeService.hitsFor(`${message}\n${plano}`, 7)) ?? [])
+  // App primeiro: em toda conversa (menos crise e mensagens curtas) o modelo forte planeja o que buscar DENTRO do app
+  // (passagens da Bíblia, Catecismo, cânones, IGMR e orações da biblioteca); o código confere que tudo existe.
+  const catalog = await this.appGuide.prayerCatalog()
+  const planejar = !CRISE.test(message) && message.trim().length >= 12
+  const plan = planejar ? await this.planSearch(message, catalog) : null
+  const hits: KnowledgeHit[] = plan
+   ? ((await this.knowledgeService.hitsFor(`${message}\n${planToQuery(plan)}`, 7)) ?? [])
    : ((await this.knowledgeService.hitsFor(message)) ?? [])
   const knowledgeSection = formatKnowledgeSection(hits)
   const normMode = isNormQuestion(message, hits.length > 0)
   const analysisSection = normMode ? await this.analyzeNorm(message, hits, knowledgeSection) : ""
-  // Catálogo de orações do app (do banco): fora das perguntas de norma, onde só atrapalharia o foco.
-  const prayerCatalog = normMode ? "" : await this.appGuide.prayerCatalog()
+  const escolhidas = plan?.oracoes.length ? await this.appGuide.findPrayers(plan.oracoes) : []
+  // Catálogo e oração escolhida ficam fora das perguntas de norma, onde só atrapalhariam o foco.
+  const prayerCatalog = normMode ? "" : `${catalog}${formatRecommendedPrayers(escolhidas)}`
   return { knowledgeSection, normMode, analysisSection, prayerCatalog }
  }
 
@@ -147,21 +152,20 @@ ${evangelho?.texto?.slice(0, 800)}
   }
  }
 
- private async planSearch(question: string): Promise<string>{
+ private async planSearch(question: string, catalog: string): Promise<SearchPlan | null>{
   try{
    const response = await this.callAux({
-     messages:[
-      { role:"system", content: PLANNER_SYSTEM },
-      { role:"user", content: question }
-     ],
-     temperature: 0,
-     max_tokens: 250
-    }, 10000)
-   const plan = parsePlan(response?.data?.choices?.[0]?.message?.content ?? "")
-   return plan ? planToQuery(plan) : ""
+    messages:[
+     { role:"system", content: PLANNER_SYSTEM },
+     { role:"user", content: `${question}${catalog}` }
+    ],
+    temperature: 0,
+    max_tokens: 300
+   }, 10000)
+   return parsePlan(response?.data?.choices?.[0]?.message?.content ?? "")
   }catch(err: any){
    this.logger.warn(`Planejamento de busca indisponível: ${err?.message ?? err}`)
-   return ""
+   return null
   }
  }
 
@@ -545,24 +549,23 @@ ${liturgySummarized}
     prayerCatalog
    })
 
-   const response = await axios.post(
-    this.url,
-    {
-     model: this.model,
-     messages:[
-      { role:"system", content: systemPrompt },
-      ...history,
-      { role:"user", content: data.message }
-     ],
-     max_tokens: profile.maxTokens,
-     temperature: pickTemperature(data.message)
-    },
-    {
-     headers: this.headers,
-     httpsAgent: this.httpsAgent,
-     timeout: 30000
-    }
-   )
+   // Pergunta de norma: a resposta final também sai do modelo forte (VOX_ANALYST_MODEL), com fallback se o nome falhar.
+   const finalPayload = {
+    messages:[
+     { role:"system", content: systemPrompt },
+     ...history,
+     { role:"user", content: data.message }
+    ],
+    max_tokens: profile.maxTokens,
+    temperature: pickTemperature(data.message)
+   }
+   const response = normMode
+    ? await this.callAux(finalPayload, 30000)
+    : await axios.post(
+       this.url,
+       { model: this.model, ...finalPayload },
+       { headers: this.headers, httpsAgent: this.httpsAgent, timeout: 30000 }
+      )
 
    const text = response?.data?.choices?.[0]?.message?.content
 
@@ -852,8 +855,9 @@ ${liturgySummarized}
     prayerCatalog
    })
 
+   const strongModel = normMode ? process.env.VOX_ANALYST_MODEL : undefined
    const requestPayload = {
-    model: this.model,
+    model: strongModel || this.model,
     messages:[
      { role:"system", content: systemPrompt },
      ...history,
@@ -887,6 +891,14 @@ ${liturgySummarized}
     // se resolve tentando de novo, então segue pro catch de fora.
     const isTransient = !err.response
 
+    // Nome de modelo inválido em pergunta de norma (4xx, exceto 429): repete já com o modelo padrão.
+    const status = err?.response?.status
+    if(strongModel && strongModel !== this.model && status >= 400 && status < 500 && status !== 429 && !abortController.signal.aborted){
+     this.logger.warn(`[chatStream] VOX_ANALYST_MODEL "${strongModel}" falhou (HTTP ${status}); usando "${this.model}"`)
+     requestPayload.model = this.model
+     openaiResponse = await axios.post(this.url, requestPayload, requestConfig)
+    } else {
+
     if(!isTransient || abortController.signal.aborted){
      throw err
     }
@@ -896,6 +908,7 @@ ${liturgySummarized}
     await new Promise(resolve => setTimeout(resolve, 400))
 
     openaiResponse = await axios.post(this.url, requestPayload, requestConfig)
+    }
    }
 
    let fullText = ""

@@ -32,3 +32,13 @@ describe('VoxAppGuideService.prayerCatalog', () => {
     expect(await quebrado.prayerCatalog()).toBe('');
   });
 });
+
+describe('VoxAppGuideService.findPrayers', () => {
+  it('só devolve oração que existe no banco, ignorando acento e caixa', async () => {
+    const findMany = jest.fn().mockResolvedValue([{ name: 'Ansiedade', slug: 'ansiedade', prayers: [{ title: 'Oração na Aflição' }] }]);
+    const svc = new VoxAppGuideService({ prayerCategory: { findMany } } as any);
+    expect(await svc.findPrayers(['oracao na aflicao', 'Oração inventada'])).toEqual([
+      { title: 'Oração na Aflição', category: 'Ansiedade', slug: 'ansiedade' },
+    ]);
+  });
+});

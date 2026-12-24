@@ -16,6 +16,8 @@ describe('vox.rules', () => {
   it('as regras proíbem inventar número e prometer o que não faz', () => {
     expect(VOX_CITATION_RULES).toMatch(/Nunca invente número/);
     expect(VOX_CITATION_RULES).toMatch(/Nunca ofereça/);
+    expect(VOX_CITATION_RULES).toMatch(/TEXTO DE VERSÍCULO/);
+    expect(VOX_CITATION_RULES).toMatch(/DÊ o botão na mesma resposta/);
   });
 
   it('modo norma só liga com fonte recuperada E pergunta de norma', () => {
@@ -26,6 +28,7 @@ describe('vox.rules', () => {
 
   it('o modo norma proíbe concluir sem frase literal e manda dizer o que o texto não diz', () => {
     expect(VOX_NORM_MODE).toMatch(/O que as fontes não dizem/);
-    expect(VOX_NORM_MODE).toMatch(/PROIBIDO concluir/);
+    expect(VOX_NORM_MODE).toMatch(/PROIBIDO dar um veredito diferente/);
+    expect(VOX_NORM_MODE).toMatch(/RESPOSTA DIRETA/);
   });
 });

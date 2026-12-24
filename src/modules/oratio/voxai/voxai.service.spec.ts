@@ -38,7 +38,7 @@ describe('VoxAiService', () => {
   let liturgicalCalendarService: { getLiturgicalData: jest.Mock };
   let activityService: { log: jest.Mock };
   let knowledgeService: { sectionFor: jest.Mock; hitsFor: jest.Mock };
-  let appGuide: { prayerCatalog: jest.Mock };
+  let appGuide: { prayerCatalog: jest.Mock; findPrayers: jest.Mock };
 
   const ORIGINAL_ENV = process.env;
 
@@ -94,7 +94,7 @@ describe('VoxAiService', () => {
     rateLimiter = { check: jest.fn().mockReturnValue({ allowed: true }) };
     liturgicalCalendarService = { getLiturgicalData: jest.fn().mockResolvedValue(null) };
     activityService = { log: jest.fn().mockResolvedValue(undefined) };
-    appGuide = { prayerCatalog: jest.fn().mockResolvedValue('') };
+    appGuide = { prayerCatalog: jest.fn().mockResolvedValue(''), findPrayers: jest.fn().mockResolvedValue([]) };
     knowledgeService = { sectionFor: jest.fn().mockResolvedValue(''), hitsFor: jest.fn().mockResolvedValue([]) };
 
     prisma.conversation.findUnique.mockResolvedValue({
@@ -310,11 +310,58 @@ describe('VoxAiService', () => {
     it('pergunta fora de norma recebe o catálogo de orações do app; pergunta de norma não', async () => {
       appGuide.prayerCatalog.mockResolvedValue('\n\nBIBLIOTECA DE ORAÇÕES DO APP (teste)\n- Proteção (oratio:oracao?slug=protecao): Oração A');
       await service.chat({ message: 'Estou passando por um momento difícil', conversationId: 'c1' } as any, 'user-1');
-      const [, payload] = mockedAxios.post.mock.calls[0];
+      const [, payload] = mockedAxios.post.mock.calls.at(-1)!;
       const system = (payload as any).messages[0].content as string;
       expect(system).toContain('BIBLIOTECA DE ORAÇÕES DO APP (teste)');
       expect(system).toContain('O QUE O APP ORATIO TEM');
       expect(system.indexOf('BIBLIOTECA DE ORAÇÕES')).toBeGreaterThan(system.indexOf('O QUE O APP ORATIO TEM'));
+    });
+
+    it('app primeiro: em mensagem emocional o planejador escolhe passagem e oração, e o código só aceita o que existe', async () => {
+      appGuide.prayerCatalog.mockResolvedValue('\n\nBIBLIOTECA DE ORAÇÕES DO APP (teste)\n- Ansiedade (oratio:oracao?slug=ansiedade): Oração na aflição');
+      appGuide.findPrayers.mockResolvedValue([{ title: 'Oração na aflição', category: 'Ansiedade', slug: 'ansiedade' }]);
+      knowledgeService.hitsFor.mockResolvedValue([{ rec: { documento: 'BIBLIA', ref: 'I São Pedro 5', ordem: 1, contexto: 'Bíblia', fonte: 'Bíblia Ave-Maria', texto: '[7] Confiai-lhe todas as vossas preocupações, porque ele tem cuidado de vós.' }, score: Infinity, explicit: true }]);
+      mockedAxios.post
+        .mockResolvedValueOnce(aiResponse(JSON.stringify({ termos: ['confiança'], referencias: ['1Pd 5,7'], oracoes: ['Oração na aflição', 'Oração inventada'] })))
+        .mockResolvedValueOnce(aiResponse('resposta final'));
+
+      await service.chat({ message: 'Estou com medo por causa do trabalho', conversationId: 'c1' } as any, 'user-1');
+
+      expect(knowledgeService.hitsFor.mock.calls[0][0]).toContain('1Pd 5,7');
+      expect(appGuide.findPrayers).toHaveBeenCalledWith(['Oração na aflição', 'Oração inventada']);
+      const system = (mockedAxios.post.mock.calls[1][1] as any).messages[0].content as string;
+      expect(system).toContain('Confiai-lhe todas as vossas preocupações');
+      expect(system).toContain('ORAÇÃO ESCOLHIDA PARA ESTA CONVERSA');
+      expect(system).toContain('oratio:oracao?slug=ansiedade');
+      expect(system).toContain('O APP PRIMEIRO, SEMPRE');
+    });
+
+    it('crise: sem planejador e sem link', async () => {
+      await service.chat({ message: 'estou pensando em me matar, não aguento mais', conversationId: 'c1' } as any, 'user-1');
+      expect(mockedAxios.post).toHaveBeenCalledTimes(1);
+      const system = (mockedAxios.post.mock.calls[0][1] as any).messages[0].content as string;
+      expect(system).toMatch(/não use nenhum link/);
+    });
+
+    it('pergunta de norma: a resposta final também usa o modelo forte, com fallback se o nome falhar', async () => {
+      process.env.VOX_ANALYST_MODEL = 'modelo-forte';
+      try {
+        knowledgeService.hitsFor.mockResolvedValue([{ rec: { documento: 'CDC', ref: 'can. 1248', ordem: 1248, contexto: 'x', fonte: 'f', texto: 'Cumpre o preceito de participar na Missa quem a ela assiste onde quer que se celebre em rito católico.' }, score: 9, explicit: false }]);
+        const naoExiste: any = new Error('model_not_found');
+        naoExiste.response = { status: 404 };
+        mockedAxios.post
+          .mockResolvedValueOnce(aiResponse('{"termos":["preceito"],"referencias":[]}')) // planejador (forte)
+          .mockResolvedValueOnce(aiResponse('{"trechos":[{"ref":"can. 1248","citacao":"onde quer que se celebre em rito católico"}],"nao_diz":[],"sustentada":"Sim: basta Missa em rito católico.","ressalvas":[],"tem_resposta":true}')) // analista
+          .mockRejectedValueOnce(naoExiste) // final com modelo forte inexistente
+          .mockResolvedValueOnce(aiResponse('final ok')); // final com o padrão
+        const r = await service.chat({ message: 'Missa de casamento conta como missa dominical?', conversationId: 'c1' } as any, 'user-1');
+        expect(r).toEqual({ success: true, response: 'final ok' });
+        expect((mockedAxios.post.mock.calls[2][1] as any).model).toBe('modelo-forte');
+        expect((mockedAxios.post.mock.calls[3][1] as any).model).toBe('gpt-4.1-mini');
+        expect((mockedAxios.post.mock.calls[3][1] as any).messages[0].content).toContain('RESPOSTA DIRETA (verificada): Sim: basta Missa em rito católico.');
+      } finally {
+        delete process.env.VOX_ANALYST_MODEL;
+      }
     });
 
     it('se o analista falhar, a resposta segue normalmente (sem análise)', async () => {
@@ -323,7 +370,7 @@ describe('VoxAiService', () => {
       const r = await service.chat({ message: 'Missa de casamento conta como dominical?', conversationId: 'c1' } as any, 'user-1');
       expect(r).toEqual({ success: true, response: 'ok' });
       const [, final] = mockedAxios.post.mock.calls[2];
-      expect((final as any).messages[0].content).not.toContain('ANÁLISE VERIFICADA');
+      expect((final as any).messages[0].content).not.toContain('ANÁLISE VERIFICADA DAS FONTES');
     });
 
     it('builds the system prompt from the identity plus the active profile style block', async () => {
@@ -485,16 +532,17 @@ describe('VoxAiService', () => {
       await service.chat({ message: 'qual é a liturgia de hoje?', conversationId: 'c1' } as any, 'user-1');
 
       // "hoje" is recognized locally — no second axios call to extractDateWithAI
-      expect(mockedAxios.post).toHaveBeenCalledTimes(1);
+      expect(mockedAxios.post).toHaveBeenCalledTimes(2); // planejador + resposta
       expect(liturgicalCalendarService.getLiturgicalData).toHaveBeenCalledTimes(1);
 
-      const [, payload] = mockedAxios.post.mock.calls[0];
+      const [, payload] = mockedAxios.post.mock.calls[1];
       expect((payload as any).messages[0].content).toContain('Liturgia EXATA');
     });
 
     it('falls back to asking the AI to extract the date when the local parser cannot recognize it', async () => {
       mockedAxios.post
         .mockResolvedValueOnce({ data: { choices: [{ message: { content: '2026-02-10' } }] } })
+        .mockResolvedValueOnce(aiResponse('sem json')) // planejador
         .mockResolvedValueOnce(aiResponse('Resposta da IA'));
 
       await service.chat(
@@ -502,7 +550,7 @@ describe('VoxAiService', () => {
         'user-1',
       );
 
-      expect(mockedAxios.post).toHaveBeenCalledTimes(2);
+      expect(mockedAxios.post).toHaveBeenCalledTimes(3);
       expect(liturgicalCalendarService.getLiturgicalData).toHaveBeenCalledTimes(1);
     });
 
@@ -511,7 +559,7 @@ describe('VoxAiService', () => {
 
       expect(liturgicalCalendarService.getLiturgicalData).not.toHaveBeenCalled();
 
-      const [, payload] = mockedAxios.post.mock.calls[0];
+      const [, payload] = mockedAxios.post.mock.calls.at(-1)!;
       expect((payload as any).messages[0].content).not.toContain('Liturgia EXATA');
     });
 

@@ -45,11 +45,14 @@ describe('norm-analysis', () => {
       trechos: [{ ref: 'can. 1248', citacao: 'na tarde do dia antecedente' }],
       nao_diz: ['que seja necessária a liturgia do domingo'],
       sustentada: 'Vale a Missa da véspera.',
+      ressalvas: ['Domingos do Advento: Missa ritual proibida (IGMR 372).'],
       tem_resposta: true,
     });
     expect(txt).toContain('Citações VERIFICADAS');
     expect(txt).toContain('NÃO afirmam');
-    expect(txt).toContain('Vale a Missa da véspera.');
+    expect(txt).toContain('RESPOSTA DIRETA (verificada): Vale a Missa da véspera.');
+    expect(txt).toContain('Ressalvas segundo as próprias fontes');
+    expect(txt).toContain('IGMR 372');
   });
 
   it('o plano de busca vira texto de consulta e rejeita lixo', () => {

@@ -9,6 +9,7 @@ export interface NormAnalysis {
   trechos: { ref: string; citacao: string }[]
   nao_diz: string[]
   sustentada: string
+  ressalvas: string[]
   tem_resposta: boolean
 }
 
@@ -17,10 +18,11 @@ Responda SOMENTE com um JSON, sem texto fora dele, neste formato:
 {
  "trechos": [ { "ref": "<referência exatamente como aparece em ###>", "citacao": "<frase COPIADA LITERALMENTE da fonte, sem alterar nenhuma palavra>" } ],
  "nao_diz": [ "<condição, exigência, exceção ou proibição que a pergunta supõe e que NENHUMA fonte afirma>" ],
- "sustentada": "<UMA frase com a única conclusão que as citações sustentam literalmente; vazio se nenhuma>",
+ "sustentada": "<a RESPOSTA DIRETA à pergunta em UMA frase (ex.: 'Sim: basta assistir à Missa em rito católico no dia ou na tarde da véspera.'), apenas se as citações dizem isso literalmente; se não decidem, escreva 'As fontes consultadas não decidem esta questão.'>",
+ "ressalvas": [ "<situação em que a resposta muda ou fica proibida SEGUNDO AS PRÓPRIAS FONTES (ex.: dias em que a IGMR proíbe Missa ritual); vazio se não houver>" ],
  "tem_resposta": true|false
 }
-Regras: (1) cada "citacao" deve ser cópia exata de um trecho; no máximo 4 citações, as mais diretas à pergunta. (2) Se a pergunta depende de algo que as fontes não tratam, isso vai em "nao_diz" e "tem_resposta" é false. (3) Não deduza, não una fontes de assuntos diferentes, não complete com o que "costuma ser".`
+Regras: (1) cada "citacao" deve ser cópia exata de um trecho; no máximo 4 citações, as mais diretas à pergunta. (2) Se a pergunta depende de algo que as fontes não tratam, isso vai em "nao_diz" e "tem_resposta" é false. (3) Não deduza, não una fontes de assuntos diferentes, não complete com o que "costuma ser". (4) Responda exatamente o que foi perguntado: NÃO suponha dia da semana, local ou circunstância que a pergunta não informou; se isso muda a resposta segundo as fontes, ponha em "ressalvas". (5) Se uma fonte diz que cumpre quem assiste à Missa "onde quer que se celebre em rito católico", isso vale para qualquer Missa em rito católico, e nenhuma fonte que não exclua expressamente um tipo de Missa permite excluí-lo.`
 
 export function buildAnalystUser(question: string, sourcesSection: string): string {
   return `PERGUNTA:\n${question}\n\nFONTES:${sourcesSection}`
@@ -42,6 +44,7 @@ export function parseAnalysis(raw: string): NormAnalysis | null {
       trechos,
       nao_diz: Array.isArray(j.nao_diz) ? j.nao_diz.filter((x: any) => typeof x === 'string') : [],
       sustentada: typeof j.sustentada === 'string' ? j.sustentada : '',
+      ressalvas: Array.isArray(j.ressalvas) ? j.ressalvas.filter((x: any) => typeof x === 'string') : [],
       tem_resposta: j.tem_resposta === true,
     }
   } catch {
@@ -80,14 +83,18 @@ export function formatAnalysisForPrompt(a: NormAnalysis): string {
   }
   linhas.push(
     a.sustentada
-      ? `Conclusão que as citações sustentam literalmente: ${a.sustentada}`
+      ? `RESPOSTA DIRETA (verificada): ${a.sustentada}`
       : 'As fontes consultadas não decidem a questão: diga isso e oriente o pároco.',
   )
+  if (a.ressalvas.length) {
+    linhas.push('Ressalvas segundo as próprias fontes:')
+    for (const r of a.ressalvas) linhas.push(`- ${r}`)
+  }
   return `
 
 ANÁLISE VERIFICADA DAS FONTES (feita antes desta resposta; é a ÚNICA base das suas afirmações normativas):
 ${linhas.join('\n')}
-Escreva a resposta a partir desta análise. Não afirme exigência, exceção ou proibição que não esteja nas citações verificadas. Se a análise diz que as fontes não decidem, diga exatamente isso.`
+Comece a resposta pela RESPOSTA DIRETA acima, sem trocar o veredito, depois cite os trechos e as ressalvas. Não afirme exigência, exceção ou proibição que não esteja nas citações verificadas, e não suponha dados que a pergunta não trouxe (dia, local). Se a análise diz que as fontes não decidem, diga exatamente isso.`
 }
 
 
@@ -97,17 +104,19 @@ Escreva a resposta a partir desta análise. Não afirme exigência, exceção ou
  prováveis. Referência errada não faz mal: a busca só a traz se existir, e o analista (etapa 1) diz se ela trata do
  assunto ou não.
 */
-export const PLANNER_SYSTEM = `Você ajuda a buscar, nos textos oficiais da Igreja Católica (Código de Direito Canônico, Instrução Geral do Missal Romano, Catecismo da Igreja Católica), os trechos que respondem a uma pergunta.
+export const PLANNER_SYSTEM = `Você ajuda o assistente de um app católico (Oratio) a buscar, DENTRO do app, o que serve para responder à mensagem do usuário: Bíblia, Catecismo da Igreja Católica, Código de Direito Canônico, Instrução Geral do Missal Romano (IGMR) e a biblioteca de orações do app.
 Responda SOMENTE com um JSON, sem texto fora dele:
 {
- "termos": [ "<até 8 palavras do VOCABULÁRIO OFICIAL (ex.: preceito, matrimónio, vigília, Missa ritual, tarde do dia antecedente)>" ],
- "referencias": [ "<até 5 referências prováveis, ex.: cân. 1248, IGMR 372, CIC 2180>" ]
+ "termos": [ "<até 8 palavras do VOCABULÁRIO OFICIAL (ex.: preceito, matrimónio, vigília, Missa ritual, consolação)>" ],
+ "referencias": [ "<até 5 referências para ler no app: passagem bíblica (ex.: Fl 4,6-7 · Mt 11,28-30 · 1Pd 5,7), parágrafo do Catecismo (CIC 2180), cânon (cân. 1248) ou IGMR 372>" ],
+ "oracoes": [ "<até 2 TÍTULOS EXATOS da lista 'BIBLIOTECA DE ORAÇÕES DO APP', se houver uma que combine com a situação da pessoa>" ]
 }
-Não responda à pergunta. Só indique onde procurar. Se não tiver certeza de uma referência, omita-a.`
+Regras: não responda à pergunta; só indique onde procurar. Para quem conta uma dificuldade (medo, tristeza, luto, ansiedade, doença, decisão), indique 1 ou 2 passagens bíblicas que consolem ou orientem e, se houver, uma oração da lista. Não use Salmos nas referências. Só use títulos de oração que estejam na lista; se não houver, deixe "oracoes" vazio. Se não tiver certeza de uma referência, omita-a.`
 
 export interface SearchPlan {
   termos: string[]
   referencias: string[]
+  oracoes: string[]
 }
 
 export function parsePlan(raw: string): SearchPlan | null {
@@ -116,9 +125,9 @@ export function parsePlan(raw: string): SearchPlan | null {
     if (!m) return null
     const j = JSON.parse(m[0])
     const lista = (x: unknown, max: number) =>
-      Array.isArray(x) ? x.filter((v): v is string => typeof v === 'string' && v.length < 60).slice(0, max) : []
-    const plan = { termos: lista(j.termos, 8), referencias: lista(j.referencias, 5) }
-    return plan.termos.length || plan.referencias.length ? plan : null
+      Array.isArray(x) ? x.filter((v): v is string => typeof v === 'string' && v.length < 100).slice(0, max) : []
+    const plan = { termos: lista(j.termos, 8), referencias: lista(j.referencias, 5), oracoes: lista(j.oracoes, 2) }
+    return plan.termos.length || plan.referencias.length || plan.oracoes.length ? plan : null
   } catch {
     return null
   }
