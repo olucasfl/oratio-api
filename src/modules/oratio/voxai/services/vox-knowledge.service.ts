@@ -6,6 +6,7 @@ import {
   buildIndex,
   formatKnowledgeSection,
   search,
+  type KnowledgeHit,
   type KnowledgeIndex,
   type KnowledgeRecord,
 } from "./vox-knowledge.search"
@@ -77,6 +78,17 @@ export class VoxKnowledgeService {
       })()
     }
     return this.loading
+  }
+
+  /** Trechos recuperados para a pergunta (vazio quando não há base ou nada relevante). Nunca lança. */
+  async hitsFor(question: string): Promise<KnowledgeHit[]> {
+    try {
+      const idx = await this.load()
+      return idx ? search(idx, question) : []
+    } catch (err: any) {
+      this.logger.warn(`Falha ao consultar a base: ${err?.message ?? err}`)
+      return []
+    }
   }
 
   /** Seção pronta para o prompt ("" quando não há base ou nada relevante). Nunca lança. */
