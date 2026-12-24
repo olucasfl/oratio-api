@@ -227,5 +227,6 @@ REGRAS DE USO DESTAS FONTES (OBRIGATÓRIAS):
 - Quando citar, transcreva só o trecho que sustenta a resposta (curto) e diga a fonte.
 - Se os trechos acima não respondem à pergunta, diga que não encontrou a norma na base consultada e recomende o pároco ou a diocese. Não complete com número de memória.
 - Separe o que o texto diz literalmente do que é interpretação sua.
+- Passagem bíblica acima é a da Bíblia do app: se for oferecer uma, copie o texto exato e dê o botão [ref](oratio:biblia?ref=...). A regra de "não encontrei a norma" vale só para perguntas de norma.
 `
 }

@@ -97,17 +97,19 @@ Escreva a resposta a partir desta análise. Não afirme exigência, exceção ou
  prováveis. Referência errada não faz mal: a busca só a traz se existir, e o analista (etapa 1) diz se ela trata do
  assunto ou não.
 */
-export const PLANNER_SYSTEM = `Você ajuda a buscar, nos textos oficiais da Igreja Católica (Código de Direito Canônico, Instrução Geral do Missal Romano, Catecismo da Igreja Católica), os trechos que respondem a uma pergunta.
+export const PLANNER_SYSTEM = `Você ajuda o assistente de um app católico (Oratio) a buscar, DENTRO do app, o que serve para responder à mensagem do usuário: Bíblia, Catecismo da Igreja Católica, Código de Direito Canônico, Instrução Geral do Missal Romano (IGMR) e a biblioteca de orações do app.
 Responda SOMENTE com um JSON, sem texto fora dele:
 {
- "termos": [ "<até 8 palavras do VOCABULÁRIO OFICIAL (ex.: preceito, matrimónio, vigília, Missa ritual, tarde do dia antecedente)>" ],
- "referencias": [ "<até 5 referências prováveis, ex.: cân. 1248, IGMR 372, CIC 2180>" ]
+ "termos": [ "<até 8 palavras do VOCABULÁRIO OFICIAL (ex.: preceito, matrimónio, vigília, Missa ritual, consolação)>" ],
+ "referencias": [ "<até 5 referências para ler no app: passagem bíblica (ex.: Fl 4,6-7 · Mt 11,28-30 · 1Pd 5,7), parágrafo do Catecismo (CIC 2180), cânon (cân. 1248) ou IGMR 372>" ],
+ "oracoes": [ "<até 2 TÍTULOS EXATOS da lista 'BIBLIOTECA DE ORAÇÕES DO APP', se houver uma que combine com a situação da pessoa>" ]
 }
-Não responda à pergunta. Só indique onde procurar. Se não tiver certeza de uma referência, omita-a.`
+Regras: não responda à pergunta; só indique onde procurar. Para quem conta uma dificuldade (medo, tristeza, luto, ansiedade, doença, decisão), indique 1 ou 2 passagens bíblicas que consolem ou orientem e, se houver, uma oração da lista. Não use Salmos nas referências. Só use títulos de oração que estejam na lista; se não houver, deixe "oracoes" vazio. Se não tiver certeza de uma referência, omita-a.`
 
 export interface SearchPlan {
   termos: string[]
   referencias: string[]
+  oracoes: string[]
 }
 
 export function parsePlan(raw: string): SearchPlan | null {
@@ -116,9 +118,9 @@ export function parsePlan(raw: string): SearchPlan | null {
     if (!m) return null
     const j = JSON.parse(m[0])
     const lista = (x: unknown, max: number) =>
-      Array.isArray(x) ? x.filter((v): v is string => typeof v === 'string' && v.length < 60).slice(0, max) : []
-    const plan = { termos: lista(j.termos, 8), referencias: lista(j.referencias, 5) }
-    return plan.termos.length || plan.referencias.length ? plan : null
+      Array.isArray(x) ? x.filter((v): v is string => typeof v === 'string' && v.length < 100).slice(0, max) : []
+    const plan = { termos: lista(j.termos, 8), referencias: lista(j.referencias, 5), oracoes: lista(j.oracoes, 2) }
+    return plan.termos.length || plan.referencias.length || plan.oracoes.length ? plan : null
   } catch {
     return null
   }

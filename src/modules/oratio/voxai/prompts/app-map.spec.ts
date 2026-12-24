@@ -8,10 +8,10 @@ describe('app-map', () => {
     for (const alvo of ['catecismo?n=', 'biblia?ref=', 'oracao?slug=', 'oracoes', 'confissao', 'terco', 'liturgia', 'santo', 'consagracao', 'carta', 'quaresma', 'tratado']) {
       expect(VOX_APP_MAP).toContain(`oratio:${alvo}`);
     }
-    expect(VOX_APP_MAP).toMatch(/Fora disso, sem link/);
-    expect(VOX_APP_MAP).toMatch(/No máximo 2 links/);
+    expect(VOX_APP_MAP).toMatch(/O APP PRIMEIRO, SEMPRE/);
+    expect(VOX_APP_MAP).toMatch(/até 3 por resposta/);
     expect(VOX_APP_MAP).toMatch(/Não invente telas/);
-    expect(VOX_APP_MAP).toMatch(/NUNCA escreva o texto de uma oração/);
+    expect(VOX_APP_MAP).toMatch(/Nunca escreva o texto da oração/);
     expect(VOX_APP_MAP).toMatch(/Consagração a Nossa Senhora: caminho de 33 dias/);
   });
 
@@ -23,9 +23,12 @@ describe('app-map', () => {
     expect(buildLinkGuidance([], 'estou pensando em me matar')).toMatch(/não use nenhum link/);
   });
 
-  it('proíbe link logo depois de ter dado um', () => {
+  it('depois de um link, não proíbe outro: só manda não repetir o mesmo', () => {
     const h = [usr('a'), ass('ok'), usr('b'), ass('Veja [Jo 14,6](oratio:biblia?ref=Jo%2014,6)')];
-    expect(buildLinkGuidance(h, 'e agora?')).toMatch(/acabou de dar um link/);
+    const g = buildLinkGuidance(h, 'e agora?');
+    expect(g).not.toMatch(/não use nenhum link/);
+    expect(g).toContain('oratio:biblia?ref=Jo%2014,6');
+    expect(g).toMatch(/não repita/);
   });
 
   it('depois de uma resposta sem link volta a permitir, mas lista o que já foi indicado', () => {

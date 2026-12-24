@@ -31,10 +31,16 @@ export function formatPrayerCatalog(cats: PrayerCategoryInfo[]): string {
   return `\n\nBIBLIOTECA DE ORAÇÕES DO APP (categorias reais, com os títulos que existem em cada uma). Para indicar uma oração, diga o NOME da oração e o link da categoria dela. Só indique orações que estejam nesta lista. NUNCA escreva o texto da oração: o texto está no app, e o link leva até ele.\n${linhas.join("\n")}`
 }
 
+export function formatRecommendedPrayers(list: { title: string; category: string; slug: string }[]): string {
+  if (!list.length) return ""
+  const linhas = list.map((o) => `- "${o.title}" (categoria ${o.category}) — botão: oratio:oracao?slug=${o.slug}`)
+  return `\n\nORAÇÃO ESCOLHIDA PARA ESTA CONVERSA (existe no app e combina com o que a pessoa contou). Indique-a pelo NOME, com o botão, e não escreva o texto dela:\n${linhas.join("\n")}`
+}
+
 @Injectable()
 export class VoxAppGuideService {
   private readonly logger = new Logger(VoxAppGuideService.name)
-  private cache: { texto: string; ate: number } | null = null
+  private cache: { texto: string; cats: PrayerCategoryInfo[]; ate: number } | null = null
 
   constructor(private prisma: PrismaService) {}
 
@@ -46,15 +52,33 @@ export class VoxAppGuideService {
         select: { name: true, slug: true, prayers: { select: { title: true }, orderBy: { title: "asc" } } },
         orderBy: { name: "asc" },
       })
-      const texto = formatPrayerCatalog(
-        rows.map((r) => ({ name: r.name, slug: r.slug, titles: r.prayers.map((p) => p.title) })),
-      )
-      this.cache = { texto, ate: Date.now() + 10 * 60 * 1000 }
+      const cats = rows.map((r) => ({ name: r.name, slug: r.slug, titles: r.prayers.map((p) => p.title) }))
+      const texto = formatPrayerCatalog(cats)
+      this.cache = { texto, cats, ate: Date.now() + 10 * 60 * 1000 }
       return texto
     } catch (err: any) {
       this.logger.warn(`Catálogo de orações indisponível: ${err?.message ?? err}`)
-      this.cache = { texto: "", ate: Date.now() + 60 * 1000 }
+      this.cache = { texto: "", cats: [], ate: Date.now() + 60 * 1000 }
       return ""
     }
   }
+
+  /** Confere, contra o banco, os títulos que o planejador sugeriu: só volta oração que EXISTE. */
+  async findPrayers(titles: string[]): Promise<{ title: string; category: string; slug: string }[]> {
+    await this.prayerCatalog()
+    const cats = this.cache?.cats ?? []
+    const out: { title: string; category: string; slug: string }[] = []
+    for (const t of titles) {
+      const alvo = normTitulo(t)
+      if (!alvo) continue
+      for (const c of cats) {
+        const achada = c.titles.find((x) => normTitulo(x) === alvo)
+        if (achada && !out.some((o) => o.title === achada)) out.push({ title: achada, category: c.name, slug: c.slug })
+      }
+    }
+    return out.slice(0, 2)
+  }
 }
+
+const normTitulo = (s: string) =>
+  s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/\s+/g, " ").trim()

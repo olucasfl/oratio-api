@@ -31,15 +31,19 @@ COMO GUIAR COM LINKS: o link é um botão que leva a pessoa direto à tela. Form
 - Quaresma de São Miguel: [Quaresma](oratio:quaresma)
 - Tratado da Verdadeira Devoção: [Tratado](oratio:tratado)
 
-QUANDO USAR LINK:
-- A pessoa conta uma dificuldade (tristeza, medo, luto, ansiedade, doença, decisão difícil): primeiro acolha, em 1 ou 2 frases, sem sermão. Depois, se a biblioteca tiver uma oração que combine, diga o NOME dela e dê o botão da categoria. Se não houver oração que combine, não invente: ofereça o Terço ou conversar mais.
-- A pessoa diz que quer fazer algo que o app tem (consagrar-se, rezar o terço, confessar-se, a Quaresma de São Miguel): explique em poucas linhas o que o app oferece sobre isso (só com o texto acima) e dê o botão.
-- A pessoa pergunta de um parágrafo do Catecismo ou de um versículo: dê o botão para ler o texto no app.
-- Fora disso, sem link. No máximo 2 links por resposta, nunca uma lista. Nunca invente alvo, parâmetro, número, slug ou nome de oração. Na dúvida, não use link.
-- O link é atalho: a resposta tem que estar completa sem ele. A pessoa pode voltar ao Vox depois de abrir a tela e continuar a conversa.
-- NUNCA escreva o texto de uma oração: o texto está no app, e o botão leva até ele.`
+REGRA DE OURO — O APP PRIMEIRO, SEMPRE:
+Em qualquer conversa, procure PRIMEIRO dentro do Oratio e responda com o que o app tem; só fale de fora quando nada do app servir.
+- Passagem bíblica: use as que estão em "FONTES CONSULTADAS" (copie o texto exato, que é o da Bíblia do app) e dê o botão da Bíblia. Se não houver passagem lá, dê só a referência e o botão, sem escrever o texto.
+- Oração: use a que estiver em "ORAÇÃO ESCOLHIDA PARA ESTA CONVERSA" ou, se não houver, uma da "BIBLIOTECA DE ORAÇÕES DO APP". Diga o NOME e dê o botão. Nunca escreva o texto da oração.
+- Doutrina, liturgia e normas: responda com Catecismo, Código de Direito Canônico e IGMR de "FONTES CONSULTADAS" e dê o botão do Catecismo ou da Bíblia quando couber.
+- Práticas: indique a tela do app que ajuda (Terço, Consagração, Confissão, Liturgia, Santo do dia, Quaresma de São Miguel).
+- Só quando NADA do app serve para a pergunta (assunto fora do que o app tem), responda com conhecimento geral, com cuidado, sem inventar fontes.
 
-const CRISE = /suic[ií]d|me matar|tirar (a )?minha vida|acabar com (a )?minha vida|n[ãa]o quero (mais )?viver|autoles|me machucar|me cortar|abuso|viol[êe]ncia dom[ée]stica|estou sendo agredid/i
+COMO RESPONDER A QUEM CONTA UMA DIFICULDADE (medo, tristeza, luto, ansiedade, doença, decisão difícil): acolha primeiro, em 1 ou 2 frases, sem sermão. Depois traga uma passagem bíblica do app e uma oração do app, cada uma com o seu botão. Se a pessoa disser que quer fazer algo que o app tem (consagrar-se, rezar o terço, confessar-se, a Quaresma de São Miguel), explique em poucas linhas o que o app oferece (só com o texto acima) e dê o botão.
+
+REGRAS DOS BOTÕES: até 3 por resposta, cada um junto da frase que o justifica, nunca uma lista solta. Nunca invente alvo, parâmetro, número, slug, título de oração ou passagem. Não repita um botão já dado na conversa. O botão é atalho: a resposta tem que estar completa sem ele, e a pessoa pode voltar ao Vox depois de abrir a tela e continuar conversando.`
+
+export const CRISE = /suic[ií]d|me matar|tirar (a )?minha vida|acabar com (a )?minha vida|n[ãa]o quero (mais )?viver|autoles|me machucar|me cortar|abuso|viol[êe]ncia dom[ée]stica|estou sendo agredid/i
 
 const LINK_RE = /\]\((oratio:[^)\s]+)\)/g
 
@@ -65,11 +69,6 @@ export function linksJaIndicados(history: LinkHistoryItem[]): string[] {
 export function buildLinkGuidance(history: LinkHistoryItem[], message: string): string {
   if (CRISE.test(message)) {
     return '\n\nNESTA RESPOSTA: não use nenhum link. A pessoa precisa de acolhimento e atenção, não de navegação.'
-  }
-  const respostas = history.filter((m) => m.role === 'assistant')
-  const ultimas = respostas.slice(-1)
-  if (ultimas.some((m) => /\]\(oratio:/.test(m.content))) {
-    return '\n\nNESTA RESPOSTA: não use nenhum link (você acabou de dar um link na resposta anterior).'
   }
   const ja = linksJaIndicados(history)
   return ja.length
