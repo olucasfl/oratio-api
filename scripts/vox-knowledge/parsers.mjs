@@ -61,6 +61,8 @@ export function parseCdc(texto) {
 
   for (let i = 0; i < linhas.length; i++) {
     const linha = linhas[i]
+    // Depois do cân. 1752 vêm os APÊNDICES (legislação complementar) e o índice: fora do Código.
+    if (/^\s*APÊNDICES\s*$/.test(linha) && vistos.has(1752)) break
     const h = linha.match(RE_NIVEL)
     if (h) {
       fechar()
