@@ -21,3 +21,12 @@ código que extrai e o que busca. O texto fica na tabela `VoxKnowledge` do banco
 5. Reiniciar o backend (a base é carregada em memória na primeira pergunta e não relida).
 
 Sem a tabela (ou vazia), o Vox funciona como antes, só sem a seção "FONTES CONSULTADAS".
+
+## Catecismo e Bíblia (mesma tabela)
+
+```bash
+pdftotext -layout catecismo.pdf cic.txt
+node scripts/vox-knowledge/extract-cic.mjs cic.txt vox-knowledge-data/cic          # cic-01.sql …
+node scripts/vox-knowledge/extract-biblia.mjs ../oratio/src/data/bibliaAveMaria.json vox-knowledge-data/biblia   # biblia-01.sql …
+```
+Importar os `.sql` no Supabase como os demais. Os relatórios (`relatorio.txt`) listam o que o PDF não traz.

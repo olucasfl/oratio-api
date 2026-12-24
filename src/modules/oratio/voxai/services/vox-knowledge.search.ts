@@ -1,3 +1,5 @@
+import { findBibleRefs } from './bible-ref'
+
 /*
  Busca sobre a base de consulta do Vox (Código de Direito Canônico, IGMR). 100% em memória e sem
  dependências: ~2.150 trechos cabem em ~1,5 MB. Duas vias:
@@ -51,7 +53,10 @@ const SINONIMOS: Record<string, string[]> = {
   comungar: ['comunhao', 'eucaristia'],
   missa: ['eucaristia', 'celebracao'],
   jejum: ['abstinencia'],
-  sabado: ['vespera', 'tarde'],
+  sabado: ['vespera', 'tarde', 'antecedente', 'festivo'],
+  dominical: ['domingo', 'preceito', 'festivo', 'antecedente'],
+  domingo: ['preceito', 'festivo'],
+  purgatorio: ['purificacao'],
   noite: ['tarde', 'vespera'],
   leituras: ['leitura', 'palavra'],
   obrigacao: ['preceito'],
@@ -93,21 +98,32 @@ export function buildIndex(records: KnowledgeRecord[]): KnowledgeIndex {
   const byKey = new Map<string, KnowledgeRecord>()
   let total = 0
   for (const rec of records) {
+    byKey.set(rec.documento === 'BIBLIA' ? `BIBLIA:${rec.ref}` : `${rec.documento}:${rec.ordem}`, rec)
+    // A Bíblia só é consultada por referência explícita ("Jo 14,6"): fora da busca por assunto (ruído e custo).
+    if (rec.documento === 'BIBLIA') continue
     const tf = new Map<string, number>()
     const toks = tokenize(`${rec.contexto} ${rec.texto}`)
     for (const t of toks) tf.set(t, (tf.get(t) ?? 0) + 1)
     for (const t of tf.keys()) df.set(t, (df.get(t) ?? 0) + 1)
     docs.push({ rec, tf, len: toks.length })
     total += toks.length
-    byKey.set(`${rec.documento}:${rec.ordem}`, rec)
   }
   return { docs, df, avgLen: docs.length ? total / docs.length : 0, byKey }
 }
 
 /* "cân. 1248", "cânon 1248", "cann. 1248", "can 1248 §1", "IGMR 372", "IGMR n. 372", "Instrução Geral ... nº 372" */
-export function parseExplicitRefs(question: string): { documento: 'CDC' | 'IGMR'; ordem: number }[] {
+export function parseExplicitRefs(question: string): { documento: 'CDC' | 'IGMR' | 'CIC'; ordem: number }[] {
   const q = normalize(question)
-  const out: { documento: 'CDC' | 'IGMR'; ordem: number }[] = []
+  const out: { documento: 'CDC' | 'IGMR' | 'CIC'; ordem: number }[] = []
+  // Catecismo: "CIC 1234", "Catecismo 1234", "Catecismo, §1234", "parágrafo 1234 do Catecismo"
+  for (const m of q.matchAll(/\b(?:cic|catecismo(?: da igreja catolica)?)\s*[,.:]?\s*(?:n[o.]?\s*|§§?\s*|paragrafo\s*)?(\d{1,4})\b/g)) {
+    const n = Number(m[1])
+    if (n >= 1 && n <= 2865) out.push({ documento: 'CIC', ordem: n })
+  }
+  for (const m of q.matchAll(/\bparagrafo\s*(\d{1,4})\s*do\s*catecismo/g)) {
+    const n = Number(m[1])
+    if (n >= 1 && n <= 2865) out.push({ documento: 'CIC', ordem: n })
+  }
   for (const m of q.matchAll(/\bcan(?:on|one|ones|n)?s?\.?\s*(?:n[o.]?\s*)?(\d{1,4})\b/g)) {
     const n = Number(m[1])
     if (n >= 1 && n <= 1752) out.push({ documento: 'CDC', ordem: n })
@@ -141,6 +157,24 @@ export function search(
       seen.add(rec.ref)
       hits.push({ rec, score: Number.POSITIVE_INFINITY, explicit: true })
     }
+  }
+
+  for (const b of findBibleRefs(question)) {
+    const cap = index.byKey.get(`BIBLIA:${b.livro} ${b.capitulo}`)
+    if (!cap) continue
+    const linhas = cap.texto.split('\n')
+    const escolhidas =
+      b.de === undefined
+        ? linhas.slice(0, 12) // capítulo inteiro seria demais: os primeiros versículos
+        : linhas.filter((l) => {
+            const n = Number(l.match(/^\[(\d+)\]/)?.[1])
+            return n >= b.de! && n <= (b.ate ?? b.de!)
+          })
+    if (!escolhidas.length) continue
+    const ref = b.de === undefined ? `${b.livro} ${b.capitulo}` : `${b.livro} ${b.capitulo},${b.de}${b.ate ? `-${b.ate}` : ''}`
+    if (seen.has(ref)) continue
+    seen.add(ref)
+    hits.push({ rec: { ...cap, ref, texto: escolhidas.join(' ').replace(/\[(\d+)\]\s*/g, '[$1] ') }, score: Number.POSITIVE_INFINITY, explicit: true })
   }
 
   const base = tokenize(question)
