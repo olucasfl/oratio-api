@@ -7,6 +7,7 @@ import { PrismaService } from "src/prisma/prisma.service"
 
 import { VoxAiDto } from "./dto/voxai.dto"
 import { VOX_IDENTITY, VOX_PROFILES, VOX_PROFILE_KEYS, resolveVoxProfile } from "./prompts/vox.prompt"
+import { VOX_APP_MAP, buildLinkGuidance } from "./prompts/app-map"
 import { VOX_CITATION_RULES, HISTORY_MESSAGES, capHistory, pickTemperature } from "./prompts/vox.rules"
 import { VoxKnowledgeService } from "./services/vox-knowledge.service"
 import { findInvalidCitations } from "./utils/citation-check"
@@ -124,6 +125,7 @@ ${evangelho?.texto?.slice(0, 800)}
   brazilToday: string
   liturgySection: string
   knowledgeSection?: string
+  linkGuidance?: string
  }): string {
 
   const profile = resolveVoxProfile(args.profileKey)
@@ -140,7 +142,7 @@ ${profile.systemAppend}`
    : base
 
   // As regras de citação vão por último de propósito (o modelo pesa mais o fim do prompt).
-  return `${withProfile}${VOX_CITATION_RULES}`
+  return `${withProfile}${VOX_APP_MAP}${args.linkGuidance ?? ""}${VOX_CITATION_RULES}`
  }
 
  /* =========================
@@ -455,7 +457,8 @@ ${liturgySummarized}
     profileKey,
     brazilToday,
     liturgySection,
-    knowledgeSection
+    knowledgeSection,
+    linkGuidance: buildLinkGuidance(history, data.message)
    })
 
    const response = await axios.post(
@@ -758,7 +761,8 @@ ${liturgySummarized}
     profileKey,
     brazilToday,
     liturgySection,
-    knowledgeSection
+    knowledgeSection,
+    linkGuidance: buildLinkGuidance(history, data.message)
    })
 
    const requestPayload = {
