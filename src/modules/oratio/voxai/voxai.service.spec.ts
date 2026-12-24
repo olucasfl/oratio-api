@@ -7,6 +7,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { VoxRateLimiter } from './guards/vox.rate-limiter';
 import { LiturgicalCalendarService } from './services/liturgical-calendar.service';
 import { ActivityService } from '../activity/activity.service';
+import { VoxAppGuideService } from './services/vox-app-guide.service';
 import { VoxKnowledgeService } from './services/vox-knowledge.service';
 
 jest.mock('axios');
@@ -37,6 +38,7 @@ describe('VoxAiService', () => {
   let liturgicalCalendarService: { getLiturgicalData: jest.Mock };
   let activityService: { log: jest.Mock };
   let knowledgeService: { sectionFor: jest.Mock; hitsFor: jest.Mock };
+  let appGuide: { prayerCatalog: jest.Mock };
 
   const ORIGINAL_ENV = process.env;
 
@@ -59,6 +61,7 @@ describe('VoxAiService', () => {
         { provide: LiturgicalCalendarService, useValue: liturgicalCalendarService },
         { provide: ActivityService, useValue: activityService },
         { provide: VoxKnowledgeService, useValue: knowledgeService },
+        { provide: VoxAppGuideService, useValue: appGuide },
       ],
     }).compile();
 
@@ -91,6 +94,7 @@ describe('VoxAiService', () => {
     rateLimiter = { check: jest.fn().mockReturnValue({ allowed: true }) };
     liturgicalCalendarService = { getLiturgicalData: jest.fn().mockResolvedValue(null) };
     activityService = { log: jest.fn().mockResolvedValue(undefined) };
+    appGuide = { prayerCatalog: jest.fn().mockResolvedValue('') };
     knowledgeService = { sectionFor: jest.fn().mockResolvedValue(''), hitsFor: jest.fn().mockResolvedValue([]) };
 
     prisma.conversation.findUnique.mockResolvedValue({
@@ -301,6 +305,16 @@ describe('VoxAiService', () => {
       } finally {
         delete process.env.VOX_ANALYST_MODEL;
       }
+    });
+
+    it('pergunta fora de norma recebe o catálogo de orações do app; pergunta de norma não', async () => {
+      appGuide.prayerCatalog.mockResolvedValue('\n\nBIBLIOTECA DE ORAÇÕES DO APP (teste)\n- Proteção (oratio:oracao?slug=protecao): Oração A');
+      await service.chat({ message: 'Estou passando por um momento difícil', conversationId: 'c1' } as any, 'user-1');
+      const [, payload] = mockedAxios.post.mock.calls[0];
+      const system = (payload as any).messages[0].content as string;
+      expect(system).toContain('BIBLIOTECA DE ORAÇÕES DO APP (teste)');
+      expect(system).toContain('O QUE O APP ORATIO TEM');
+      expect(system.indexOf('BIBLIOTECA DE ORAÇÕES')).toBeGreaterThan(system.indexOf('O QUE O APP ORATIO TEM'));
     });
 
     it('se o analista falhar, a resposta segue normalmente (sem análise)', async () => {

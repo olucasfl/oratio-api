@@ -10,6 +10,7 @@ import { VOX_IDENTITY, VOX_PROFILES, VOX_PROFILE_KEYS, resolveVoxProfile } from 
 import { VOX_APP_MAP, buildLinkGuidance } from "./prompts/app-map"
 import { DOCTRINAL_QUESTION, VOX_CITATION_RULES, VOX_FINAL_REMINDER, VOX_NORM_MODE, isNormQuestion, HISTORY_MESSAGES, capHistory, pickTemperature } from "./prompts/vox.rules"
 import { VoxKnowledgeService } from "./services/vox-knowledge.service"
+import { VoxAppGuideService } from "./services/vox-app-guide.service"
 import { findInvalidCitations } from "./utils/citation-check"
 import { ANALYST_SYSTEM, PLANNER_SYSTEM, buildAnalystUser, formatAnalysisForPrompt, parseAnalysis, parsePlan, planToQuery, verifyQuotes } from "./utils/norm-analysis"
 import { formatKnowledgeSection, type KnowledgeHit } from "./services/vox-knowledge.search"
@@ -33,7 +34,8 @@ export class VoxAiService{
   private prisma: PrismaService,
   private liturgicalCalendarService: LiturgicalCalendarService,
   private activityService: ActivityService,
-  private knowledgeService: VoxKnowledgeService
+  private knowledgeService: VoxKnowledgeService,
+  private appGuide: VoxAppGuideService
  ){}
 
  private readonly logger = new Logger(VoxAiService.name)
@@ -122,7 +124,9 @@ ${evangelho?.texto?.slice(0, 800)}
   const knowledgeSection = formatKnowledgeSection(hits)
   const normMode = isNormQuestion(message, hits.length > 0)
   const analysisSection = normMode ? await this.analyzeNorm(message, hits, knowledgeSection) : ""
-  return { knowledgeSection, normMode, analysisSection }
+  // Catálogo de orações do app (do banco): fora das perguntas de norma, onde só atrapalharia o foco.
+  const prayerCatalog = normMode ? "" : await this.appGuide.prayerCatalog()
+  return { knowledgeSection, normMode, analysisSection, prayerCatalog }
  }
 
  /* Chamada auxiliar (planejador/analista). Se VOX_ANALYST_MODEL estiver errado, inexistente ou sem acesso,
@@ -201,6 +205,7 @@ ${evangelho?.texto?.slice(0, 800)}
   linkGuidance?: string
   normMode?: boolean
   analysisSection?: string
+  prayerCatalog?: string
  }): string {
 
   const profile = resolveVoxProfile(args.profileKey)
@@ -213,7 +218,7 @@ ${args.liturgySection}${args.knowledgeSection ?? ""}`
   // Ordem: identidade → fontes/mapa/regras → PERFIL (estilo e tamanho) → lembrete curto de rigor.
   // O perfil precisa continuar sendo a última instrução de FORMATO (contrato de vox.prompt.ts); as regras
   // longas vêm antes dele, e só um lembrete de uma linha de citação vem depois.
-  const regras = `${VOX_APP_MAP}${args.linkGuidance ?? ""}${VOX_CITATION_RULES}${args.normMode ? VOX_NORM_MODE : ""}${args.analysisSection ?? ""}`
+  const regras = `${VOX_APP_MAP}${args.prayerCatalog ?? ""}${args.linkGuidance ?? ""}${VOX_CITATION_RULES}${args.normMode ? VOX_NORM_MODE : ""}${args.analysisSection ?? ""}`
   return profile.systemAppend
    ? `${base}${regras}
 
@@ -527,7 +532,7 @@ ${liturgySummarized}
    const profileKey = voxUser?.voxProfile ?? null
    const profile = resolveVoxProfile(profileKey)
 
-   const { knowledgeSection, normMode, analysisSection } = await this.prepareKnowledge(data.message)
+   const { knowledgeSection, normMode, analysisSection, prayerCatalog } = await this.prepareKnowledge(data.message)
 
    const systemPrompt = this.buildSystemPrompt({
     profileKey,
@@ -536,7 +541,8 @@ ${liturgySummarized}
     knowledgeSection,
     linkGuidance: buildLinkGuidance(history, data.message),
     normMode,
-    analysisSection
+    analysisSection,
+    prayerCatalog
    })
 
    const response = await axios.post(
@@ -833,7 +839,7 @@ ${liturgySummarized}
    const profileKey = voxUser?.voxProfile ?? null
    const profile = resolveVoxProfile(profileKey)
 
-   const { knowledgeSection, normMode, analysisSection } = await this.prepareKnowledge(data.message)
+   const { knowledgeSection, normMode, analysisSection, prayerCatalog } = await this.prepareKnowledge(data.message)
 
    const systemPrompt = this.buildSystemPrompt({
     profileKey,
@@ -842,7 +848,8 @@ ${liturgySummarized}
     knowledgeSection,
     linkGuidance: buildLinkGuidance(history, data.message),
     normMode,
-    analysisSection
+    analysisSection,
+    prayerCatalog
    })
 
    const requestPayload = {
