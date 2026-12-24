@@ -167,3 +167,79 @@ export function toSqlChunks(records, maxBytes = 150_000) {
   flush()
   return chunks
 }
+
+export const FONTE_CIC = "Catecismo da Igreja Católica (edição portuguesa, texto do app Oratio)"
+
+const RE_NOTA = /^\d+\.\s+(?:Cf\.|Ibid|Idem|Id\.|Ib\.|Conc[ií]lio|[IVX]+\s+Conc|Santo|São|S\.\s|Sto\.|Papa|Pio |Jo[aã]o Paulo|Paulo VI|Leão|Bento|Pe\.|Ex\.|Enc\.|Const\.|Decl\.|Dec\.|Cat[ée]|Missal|Rituale|Cod|CIC|DS\s|AAS|PL\s|PG\s|SC\s|LG\s|GS\s|DV\s)/
+
+const RE_CITA = /AAS|CCL|PL \d|PG \d|DS \d|SC \d|Ed\. |\bCf\.|Ibid|\bop\. cit|\d{4}\)|: [A-Z]{2,}/
+
+export function parseCic(texto) {
+  const linhas = texto.split("\n").map((l) => l.replace(/\f/g, ""))
+  const records = []
+  const nivel = {}
+  let atual = null
+  let ultimo = 0
+  const anomalias = []
+  let emNotas = false // as notas de rodapé vêm em bloco ao fim de cada seção: ignorar até o próximo parágrafo
+
+  const fechar = () => {
+    if (!atual) return
+    records.push({
+      documento: "CIC",
+      ref: `CIC ${atual.n}`,
+      ordem: atual.n,
+      contexto: Object.values(nivel).filter(Boolean).join(" > "),
+      texto: joinLines(atual.linhas).replace(/\s*\(\d{1,3}\)(?=\s|$|[.,;:»])/g, "").replace(/\s+Notas$/, ""),
+      fonte: FONTE_CIC,
+    })
+    atual = null
+  }
+
+  for (const linha of linhas) {
+    const h = linha.match(/^\s*(PRIMEIRA PARTE|SEGUNDA PARTE|TERCEIRA PARTE|QUARTA PARTE|SECÇÃO (?:PRIMEIRA|SEGUNDA|TERCEIRA)|CAPÍTULO (?:PRIMEIRO|SEGUNDO|TERCEIRO)|ARTIGO \d+)\b\s*[:\-–—]?\s*(.*)$/)
+    if (h && ultimo >= 26) {
+      fechar()
+      const tipo = h[1].split(" ")[0]
+      nivel[tipo] = `${h[1]}${h[2] ? " — " + h[2].trim() : ""}`
+      continue
+    }
+    const m = linha.trim().match(/^(\d{1,4})(?:\.\s*|\s+)(\S.*)$/) // o PDF às vezes perde o ponto ("295 Acreditamos")
+    // O próximo número esperado só é nota se a linha tiver cara de citação ("São João irá…" é parágrafo).
+    const nota = m && RE_NOTA.test(linha.trim()) && !(Number(m[1]) === ultimo + 1 && !RE_CITA.test(linha))
+    if (m && !nota) {
+      const lido = Number(m[1])
+      const esperado = ultimo + 1
+      // Nunca renumera: usa o número que o PDF traz. Aceita o esperado, ou um pulo de até 3 (acima de 400,
+      // onde não há nota de rodapé com esse número). Número fora de ordem (erro de digitação do PDF) é
+      // DESCARTADO e vai para o relatório — número errado seria pior que ausente.
+      const pulo = lido > 400 && lido > esperado && lido <= esperado + 3 && /^\s{0,2}\d/.test(linha)
+      if ((lido === esperado || pulo) && lido <= 2865) {
+        fechar()
+        atual = { n: lido, linhas: [m[2]] }
+        ultimo = lido
+        emNotas = false
+        continue
+      }
+      if (lido > 400 && lido < esperado && lido >= esperado - 5 && /^\s{0,2}\d/.test(linha)) {
+        anomalias.push(`PDF traz ${lido} fora de ordem (esperado ${esperado}): descartado`)
+        fechar()
+        emNotas = true // ignora o texto desse parágrafo até o próximo numerado
+        continue
+      }
+    }
+    if (nota) {
+      if (atual) fechar()
+      emNotas = true
+      continue
+    }
+    if (emNotas) continue
+    if (atual) atual.linhas.push(linha)
+  }
+  fechar()
+
+  const have = new Set(records.map((r) => r.ordem))
+  const missing = []
+  for (let n = 1; n <= 2865; n++) if (!have.has(n)) missing.push(n)
+  return { records, missing, anomalias }
+}

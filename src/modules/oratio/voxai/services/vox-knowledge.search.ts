@@ -51,7 +51,10 @@ const SINONIMOS: Record<string, string[]> = {
   comungar: ['comunhao', 'eucaristia'],
   missa: ['eucaristia', 'celebracao'],
   jejum: ['abstinencia'],
-  sabado: ['vespera', 'tarde'],
+  sabado: ['vespera', 'tarde', 'antecedente', 'festivo'],
+  dominical: ['domingo', 'preceito', 'festivo', 'antecedente'],
+  domingo: ['preceito', 'festivo'],
+  purgatorio: ['purificacao'],
   noite: ['tarde', 'vespera'],
   leituras: ['leitura', 'palavra'],
   obrigacao: ['preceito'],
@@ -105,9 +108,18 @@ export function buildIndex(records: KnowledgeRecord[]): KnowledgeIndex {
 }
 
 /* "cân. 1248", "cânon 1248", "cann. 1248", "can 1248 §1", "IGMR 372", "IGMR n. 372", "Instrução Geral ... nº 372" */
-export function parseExplicitRefs(question: string): { documento: 'CDC' | 'IGMR'; ordem: number }[] {
+export function parseExplicitRefs(question: string): { documento: 'CDC' | 'IGMR' | 'CIC'; ordem: number }[] {
   const q = normalize(question)
-  const out: { documento: 'CDC' | 'IGMR'; ordem: number }[] = []
+  const out: { documento: 'CDC' | 'IGMR' | 'CIC'; ordem: number }[] = []
+  // Catecismo: "CIC 1234", "Catecismo 1234", "Catecismo, §1234", "parágrafo 1234 do Catecismo"
+  for (const m of q.matchAll(/\b(?:cic|catecismo(?: da igreja catolica)?)\s*[,.:]?\s*(?:n[o.]?\s*|§§?\s*|paragrafo\s*)?(\d{1,4})\b/g)) {
+    const n = Number(m[1])
+    if (n >= 1 && n <= 2865) out.push({ documento: 'CIC', ordem: n })
+  }
+  for (const m of q.matchAll(/\bparagrafo\s*(\d{1,4})\s*do\s*catecismo/g)) {
+    const n = Number(m[1])
+    if (n >= 1 && n <= 2865) out.push({ documento: 'CIC', ordem: n })
+  }
   for (const m of q.matchAll(/\bcan(?:on|one|ones|n)?s?\.?\s*(?:n[o.]?\s*)?(\d{1,4})\b/g)) {
     const n = Number(m[1])
     if (n >= 1 && n <= 1752) out.push({ documento: 'CDC', ordem: n })

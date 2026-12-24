@@ -30,6 +30,13 @@ describe('vox-knowledge.search', () => {
     expect(parseExplicitRefs('Instrução Geral do Missal Romano, 372')).toEqual([{ documento: 'IGMR', ordem: 372 }]);
   });
 
+  it('reconhece referência ao Catecismo', () => {
+    expect(parseExplicitRefs('o que diz o CIC 1234?')).toEqual([{ documento: 'CIC', ordem: 1234 }]);
+    expect(parseExplicitRefs('Catecismo, §2558')).toEqual([{ documento: 'CIC', ordem: 2558 }]);
+    expect(parseExplicitRefs('parágrafo 1030 do Catecismo')).toEqual([{ documento: 'CIC', ordem: 1030 }]);
+    expect(parseExplicitRefs('Catecismo 9999')).toEqual([]);
+  });
+
   it('ignora número fora da obra (cânon 9999, IGMR 500)', () => {
     expect(parseExplicitRefs('cân. 9999 e IGMR 500')).toEqual([]);
   });
