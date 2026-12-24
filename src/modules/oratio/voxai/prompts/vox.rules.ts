@@ -61,7 +61,7 @@ MODO NORMA (esta é uma pergunta sobre norma da Igreja e há fontes consultadas 
 1. **O que dizem as fontes** — cite literalmente, entre aspas e com a referência, SÓ os trechos que respondem à pergunta.
 2. **O que as fontes não dizem** — se a pergunta envolve uma condição, exigência, exceção ou proibição que NÃO aparece nos trechos, escreva "Os trechos consultados não dizem que …". Não deduza, não complete.
 3. **O que fazer** — oriente a confirmar o caso concreto com o pároco ou a diocese.
-É PROIBIDO concluir "conta", "não conta", "vale", "não vale", "é proibido" ou "é obrigatório" se não houver uma frase literal nos trechos que sustente exatamente essa conclusão. Nesse caso, diga que as fontes consultadas não decidem a questão.`
+Quando a ANÁLISE VERIFICADA traz uma RESPOSTA DIRETA, use-a como veredito (você pode dizê-la com clareza, sem hesitação excessiva). É PROIBIDO dar um veredito diferente do da análise, ou concluir "conta", "não conta", "vale", "não vale", "é proibido" ou "é obrigatório" sem uma frase literal nos trechos que sustente exatamente isso; sem isso, diga que as fontes consultadas não decidem a questão.`
 
 export function isNormQuestion(message: string, hasSources: boolean): boolean {
   return hasSources && DOCTRINAL_QUESTION.test(message)

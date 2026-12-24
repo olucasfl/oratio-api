@@ -343,13 +343,34 @@ describe('VoxAiService', () => {
       expect(system).toMatch(/não use nenhum link/);
     });
 
+    it('pergunta de norma: a resposta final também usa o modelo forte, com fallback se o nome falhar', async () => {
+      process.env.VOX_ANALYST_MODEL = 'modelo-forte';
+      try {
+        knowledgeService.hitsFor.mockResolvedValue([{ rec: { documento: 'CDC', ref: 'can. 1248', ordem: 1248, contexto: 'x', fonte: 'f', texto: 'Cumpre o preceito de participar na Missa quem a ela assiste onde quer que se celebre em rito católico.' }, score: 9, explicit: false }]);
+        const naoExiste: any = new Error('model_not_found');
+        naoExiste.response = { status: 404 };
+        mockedAxios.post
+          .mockResolvedValueOnce(aiResponse('{"termos":["preceito"],"referencias":[]}')) // planejador (forte)
+          .mockResolvedValueOnce(aiResponse('{"trechos":[{"ref":"can. 1248","citacao":"onde quer que se celebre em rito católico"}],"nao_diz":[],"sustentada":"Sim: basta Missa em rito católico.","ressalvas":[],"tem_resposta":true}')) // analista
+          .mockRejectedValueOnce(naoExiste) // final com modelo forte inexistente
+          .mockResolvedValueOnce(aiResponse('final ok')); // final com o padrão
+        const r = await service.chat({ message: 'Missa de casamento conta como missa dominical?', conversationId: 'c1' } as any, 'user-1');
+        expect(r).toEqual({ success: true, response: 'final ok' });
+        expect((mockedAxios.post.mock.calls[2][1] as any).model).toBe('modelo-forte');
+        expect((mockedAxios.post.mock.calls[3][1] as any).model).toBe('gpt-4.1-mini');
+        expect((mockedAxios.post.mock.calls[3][1] as any).messages[0].content).toContain('RESPOSTA DIRETA (verificada): Sim: basta Missa em rito católico.');
+      } finally {
+        delete process.env.VOX_ANALYST_MODEL;
+      }
+    });
+
     it('se o analista falhar, a resposta segue normalmente (sem análise)', async () => {
       knowledgeService.hitsFor.mockResolvedValue([{ rec: { documento: 'CDC', ref: 'can. 1248', ordem: 1248, contexto: 'x', fonte: 'f', texto: 'Cumpre o preceito de participar na Missa.' }, score: 9, explicit: false }]);
       mockedAxios.post.mockRejectedValueOnce(new Error('timeout')).mockRejectedValueOnce(new Error('timeout')).mockResolvedValueOnce(aiResponse('ok'));
       const r = await service.chat({ message: 'Missa de casamento conta como dominical?', conversationId: 'c1' } as any, 'user-1');
       expect(r).toEqual({ success: true, response: 'ok' });
       const [, final] = mockedAxios.post.mock.calls[2];
-      expect((final as any).messages[0].content).not.toContain('ANÁLISE VERIFICADA');
+      expect((final as any).messages[0].content).not.toContain('ANÁLISE VERIFICADA DAS FONTES');
     });
 
     it('builds the system prompt from the identity plus the active profile style block', async () => {
