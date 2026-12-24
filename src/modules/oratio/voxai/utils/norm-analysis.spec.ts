@@ -62,4 +62,10 @@ describe('norm-analysis', () => {
     expect(parsePlan('{"termos":[],"referencias":[]}')).toBeNull();
     expect(parsePlan('{"termos":[1,2],"referencias":"x"}')).toBeNull();
   });
+
+  it('o prompt do analista manda comparar o caso exato e não traz resposta de exemplo para copiar', async () => {
+    const { ANALYST_SYSTEM } = await import('./norm-analysis');
+    expect(ANALYST_SYSTEM).toMatch(/compare o caso exato da pergunta/);
+    expect(ANALYST_SYSTEM).not.toMatch(/basta assistir à Missa em rito católico no dia/);
+  });
 });

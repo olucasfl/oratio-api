@@ -9,7 +9,8 @@ describe('app-map', () => {
       expect(VOX_APP_MAP).toContain(`oratio:${alvo}`);
     }
     expect(VOX_APP_MAP).toMatch(/O APP PRIMEIRO, SEMPRE/);
-    expect(VOX_APP_MAP).toMatch(/até 3 por resposta/);
+    expect(VOX_APP_MAP).toMatch(/Até 3 por resposta/);
+    expect(VOX_APP_MAP).toMatch(/NUNCA use link externo/);
     expect(VOX_APP_MAP).toMatch(/Não invente telas/);
     expect(VOX_APP_MAP).toMatch(/Nunca escreva o texto da oração/);
     expect(VOX_APP_MAP).toMatch(/Consagração a Nossa Senhora: caminho de 33 dias/);
