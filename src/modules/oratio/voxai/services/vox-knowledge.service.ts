@@ -1,4 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common"
+import { existsSync, readFileSync } from "node:fs"
+import { join } from "node:path"
 import { PrismaService } from "src/prisma/prisma.service"
 import {
   buildIndex,
@@ -7,6 +9,27 @@ import {
   type KnowledgeIndex,
   type KnowledgeRecord,
 } from "./vox-knowledge.search"
+
+/* Catecismo e Bíblia vivem no repositório (data/vox-knowledge/*.json), não no banco: pesam muito e o
+   banco é pequeno. O Código de Direito Canônico e a IGMR (direitos autorais) continuam só no banco. */
+export const ARQUIVOS_CONHECIMENTO = ["cic.json", "biblia.json"]
+
+export function carregarArquivos(dir = join(process.cwd(), "data", "vox-knowledge"), logger?: Logger): KnowledgeRecord[] {
+  const out: KnowledgeRecord[] = []
+  for (const nome of ARQUIVOS_CONHECIMENTO) {
+    const caminho = join(dir, nome)
+    try {
+      if (!existsSync(caminho)) {
+        logger?.warn(`Arquivo de conhecimento ausente: ${nome}`)
+        continue
+      }
+      out.push(...(JSON.parse(readFileSync(caminho, "utf8")) as KnowledgeRecord[]))
+    } catch (err: any) {
+      logger?.warn(`Falha ao ler ${nome}: ${err?.message ?? err}`)
+    }
+  }
+  return out
+}
 
 /*
  Base de consulta do Vox (Código de Direito Canônico, IGMR…). O texto fica na tabela VoxKnowledge
@@ -31,9 +54,12 @@ export class VoxKnowledgeService {
     if (!this.loading) {
       this.loading = (async () => {
         try {
-          const rows = (await this.prisma.voxKnowledge.findMany({
+          const doBanco = (await this.prisma.voxKnowledge.findMany({
+            // CIC e BIBLIA vêm dos arquivos; linhas deles que sobrarem no banco são ignoradas
+            where: { documento: { notIn: ["CIC", "BIBLIA"] } },
             select: { documento: true, ref: true, ordem: true, contexto: true, texto: true, fonte: true },
           })) as KnowledgeRecord[]
+          const rows = [...doBanco, ...carregarArquivos(undefined, this.logger)]
           if (!rows.length) {
             this.retryAt = Date.now() + 10 * 60_000
             return null
