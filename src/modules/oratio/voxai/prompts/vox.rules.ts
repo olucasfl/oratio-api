@@ -47,3 +47,20 @@ export function capHistory<T extends { content: string }>(msgs: T[], maxChars = 
   }
   return out
 }
+
+
+/*
+ Perguntas de norma COM fontes recuperadas: força uma estrutura que separa o que o texto diz do que ele não diz.
+ Existe porque o modelo pegava a fonte certa e inventava, por cima dela, uma condição que não estava escrita.
+*/
+export const VOX_NORM_MODE = `
+
+MODO NORMA (esta é uma pergunta sobre norma da Igreja e há fontes consultadas acima). Estruture a resposta assim — o estilo ativo só ajusta o tamanho e o tom:
+1. **O que dizem as fontes** — cite literalmente, entre aspas e com a referência, SÓ os trechos que respondem à pergunta.
+2. **O que as fontes não dizem** — se a pergunta envolve uma condição, exigência, exceção ou proibição que NÃO aparece nos trechos, escreva "Os trechos consultados não dizem que …". Não deduza, não complete.
+3. **O que fazer** — oriente a confirmar o caso concreto com o pároco ou a diocese.
+É PROIBIDO concluir "conta", "não conta", "vale", "não vale", "é proibido" ou "é obrigatório" se não houver uma frase literal nos trechos que sustente exatamente essa conclusão. Nesse caso, diga que as fontes consultadas não decidem a questão.`
+
+export function isNormQuestion(message: string, hasSources: boolean): boolean {
+  return hasSources && DOCTRINAL_QUESTION.test(message)
+}
