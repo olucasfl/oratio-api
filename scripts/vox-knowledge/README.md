@@ -30,3 +30,7 @@ node scripts/vox-knowledge/extract-cic.mjs cic.txt vox-knowledge-data/cic       
 node scripts/vox-knowledge/extract-biblia.mjs ../oratio/src/data/bibliaAveMaria.json vox-knowledge-data/biblia   # biblia-01.sql …
 ```
 Importar os `.sql` no Supabase como os demais. Os relatórios (`relatorio.txt`) listam o que o PDF não traz.
+
+> **Atualização:** Catecismo e Bíblia NÃO precisam ser importados no banco. Os `records.json` gerados por
+> `extract-cic.mjs` e `extract-biblia.mjs` são copiados (em JSON compacto) para `data/vox-knowledge/cic.json` e
+> `biblia.json`, que o backend lê do disco. Só CDC e IGMR usam a tabela.
