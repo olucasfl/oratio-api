@@ -281,6 +281,28 @@ describe('VoxAiService', () => {
       expect(system).toContain('MODO NORMA');
     });
 
+    it('VOX_ANALYST_MODEL inválido (4xx): repete com o modelo padrão em vez de perder a análise', async () => {
+      process.env.VOX_ANALYST_MODEL = 'modelo-que-nao-existe';
+      try {
+        knowledgeService.hitsFor.mockResolvedValue([{ rec: { documento: 'CDC', ref: 'can. 1248', ordem: 1248, contexto: 'x', fonte: 'f', texto: 'Cumpre o preceito de participar na Missa quem a ela assiste.' }, score: 9, explicit: false }]);
+        const notFound: any = new Error('model_not_found');
+        notFound.response = { status: 404 };
+        mockedAxios.post
+          .mockRejectedValueOnce(notFound) // planejador, modelo inválido
+          .mockResolvedValueOnce(aiResponse('{"termos":["preceito"],"referencias":[]}')) // planejador, padrão
+          .mockRejectedValueOnce(notFound) // analista, modelo inválido
+          .mockResolvedValueOnce(aiResponse('{"trechos":[{"ref":"can. 1248","citacao":"Cumpre o preceito de participar na Missa"}],"nao_diz":[],"sustentada":"s","tem_resposta":true}'))
+          .mockResolvedValueOnce(aiResponse('final'));
+        const r = await service.chat({ message: 'Missa de casamento conta como missa dominical?', conversationId: 'c1' } as any, 'user-1');
+        expect(r).toEqual({ success: true, response: 'final' });
+        expect((mockedAxios.post.mock.calls[0][1] as any).model).toBe('modelo-que-nao-existe');
+        expect((mockedAxios.post.mock.calls[1][1] as any).model).toBe('gpt-4.1-mini');
+        expect((mockedAxios.post.mock.calls[4][1] as any).messages[0].content).toContain('ANÁLISE VERIFICADA');
+      } finally {
+        delete process.env.VOX_ANALYST_MODEL;
+      }
+    });
+
     it('se o analista falhar, a resposta segue normalmente (sem análise)', async () => {
       knowledgeService.hitsFor.mockResolvedValue([{ rec: { documento: 'CDC', ref: 'can. 1248', ordem: 1248, contexto: 'x', fonte: 'f', texto: 'Cumpre o preceito de participar na Missa.' }, score: 9, explicit: false }]);
       mockedAxios.post.mockRejectedValueOnce(new Error('timeout')).mockRejectedValueOnce(new Error('timeout')).mockResolvedValueOnce(aiResponse('ok'));
