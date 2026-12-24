@@ -5,11 +5,14 @@ const usr = (c: string) => ({ role: 'user', content: c });
 
 describe('app-map', () => {
   it('o mapa lista só alvos que o frontend resolve e proíbe inventar', () => {
-    for (const alvo of ['catecismo?n=', 'biblia?ref=', 'confissao', 'terco', 'liturgia', 'santo', 'consagracao', 'carta', 'quaresma', 'tratado']) {
+    for (const alvo of ['catecismo?n=', 'biblia?ref=', 'oracao?slug=', 'oracoes', 'confissao', 'terco', 'liturgia', 'santo', 'consagracao', 'carta', 'quaresma', 'tratado']) {
       expect(VOX_APP_MAP).toContain(`oratio:${alvo}`);
     }
-    expect(VOX_APP_MAP).toMatch(/padrão é NÃO colocar link/);
-    expect(VOX_APP_MAP).toMatch(/No máximo 1 ou 2/);
+    expect(VOX_APP_MAP).toMatch(/Fora disso, sem link/);
+    expect(VOX_APP_MAP).toMatch(/No máximo 2 links/);
+    expect(VOX_APP_MAP).toMatch(/Não invente telas/);
+    expect(VOX_APP_MAP).toMatch(/NUNCA escreva o texto de uma oração/);
+    expect(VOX_APP_MAP).toMatch(/Consagração a Nossa Senhora: caminho de 33 dias/);
   });
 
   it('sem histórico de links, não acrescenta nada', () => {
@@ -21,11 +24,11 @@ describe('app-map', () => {
   });
 
   it('proíbe link logo depois de ter dado um', () => {
-    const h = [usr('a'), ass('Veja [Jo 14,6](oratio:biblia?ref=Jo%2014,6)'), usr('b'), ass('ok')];
-    expect(buildLinkGuidance(h, 'e agora?')).toMatch(/acabou de dar link/);
+    const h = [usr('a'), ass('ok'), usr('b'), ass('Veja [Jo 14,6](oratio:biblia?ref=Jo%2014,6)')];
+    expect(buildLinkGuidance(h, 'e agora?')).toMatch(/acabou de dar um link/);
   });
 
-  it('depois de 2 respostas sem link volta a permitir, mas lista o que já foi indicado', () => {
+  it('depois de uma resposta sem link volta a permitir, mas lista o que já foi indicado', () => {
     const h = [ass('[Confissão](oratio:confissao)'), usr('x'), ass('sem'), usr('y'), ass('sem')];
     const g = buildLinkGuidance(h, 'mais uma');
     expect(g).toContain('oratio:confissao');
