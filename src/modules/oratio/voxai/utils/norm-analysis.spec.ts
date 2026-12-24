@@ -1,4 +1,4 @@
-import { formatAnalysisForPrompt, parseAnalysis, verifyQuotes } from './norm-analysis';
+import { formatAnalysisForPrompt, parseAnalysis, parsePlan, planToQuery, verifyQuotes } from './norm-analysis';
 
 const fontes = [
   { ref: 'can. 1248', texto: 'Cumpre o preceito de participar na Missa quem a ela assiste onde quer que se celebre em rito católico, quer no próprio dia festivo quer na tarde do dia antecedente.' },
@@ -50,5 +50,13 @@ describe('norm-analysis', () => {
     expect(txt).toContain('Citações VERIFICADAS');
     expect(txt).toContain('NÃO afirmam');
     expect(txt).toContain('Vale a Missa da véspera.');
+  });
+
+  it('o plano de busca vira texto de consulta e rejeita lixo', () => {
+    const plan = parsePlan('{"termos":["preceito","véspera"],"referencias":["cân. 1248","IGMR 372"]}')!;
+    expect(planToQuery(plan)).toBe('preceito véspera cân. 1248 IGMR 372');
+    expect(parsePlan('não é json')).toBeNull();
+    expect(parsePlan('{"termos":[],"referencias":[]}')).toBeNull();
+    expect(parsePlan('{"termos":[1,2],"referencias":"x"}')).toBeNull();
   });
 });

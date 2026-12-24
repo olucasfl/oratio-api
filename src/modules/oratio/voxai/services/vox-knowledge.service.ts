@@ -81,10 +81,10 @@ export class VoxKnowledgeService {
   }
 
   /** Trechos recuperados para a pergunta (vazio quando não há base ou nada relevante). Nunca lança. */
-  async hitsFor(question: string): Promise<KnowledgeHit[]> {
+  async hitsFor(question: string, limit?: number): Promise<KnowledgeHit[]> {
     try {
       const idx = await this.load()
-      return idx ? search(idx, question) : []
+      return idx ? search(idx, question, limit ? { limit } : {}) : []
     } catch (err: any) {
       this.logger.warn(`Falha ao consultar a base: ${err?.message ?? err}`)
       return []
