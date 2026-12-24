@@ -607,3 +607,20 @@ model PoteCommitment {
   @@unique([roomId, userId])
   @@index([userId])
 }
+
+// Base de consulta do Vox: texto oficial (Código de Direito Canônico, IGMR…) por referência.
+// O CONTEÚDO tem direitos autorais e NUNCA vai para o Git: é importado no banco por scripts
+// gerados fora do repositório (scripts/vox-knowledge/). Lido em memória pelo VoxKnowledgeService.
+model VoxKnowledge {
+  id        String   @id @default(uuid())
+  documento String // "CDC" | "IGMR"
+  ref       String // "can. 1248" | "IGMR 372"
+  ordem     Int // número do cânon / do parágrafo, para ordenar
+  contexto  String // "Livro IV > Parte III > ..." (onde o trecho está)
+  texto     String
+  fonte     String // edição usada (para citar corretamente)
+  createdAt DateTime @default(now())
+
+  @@unique([documento, ref])
+  @@index([documento, ordem])
+}

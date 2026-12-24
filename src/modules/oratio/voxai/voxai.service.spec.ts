@@ -7,6 +7,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { VoxRateLimiter } from './guards/vox.rate-limiter';
 import { LiturgicalCalendarService } from './services/liturgical-calendar.service';
 import { ActivityService } from '../activity/activity.service';
+import { VoxKnowledgeService } from './services/vox-knowledge.service';
 
 jest.mock('axios');
 const mockedAxios = axios as jest.Mocked<typeof axios>;
@@ -35,6 +36,7 @@ describe('VoxAiService', () => {
   let rateLimiter: { check: jest.Mock };
   let liturgicalCalendarService: { getLiturgicalData: jest.Mock };
   let activityService: { log: jest.Mock };
+  let knowledgeService: { sectionFor: jest.Mock };
 
   const ORIGINAL_ENV = process.env;
 
@@ -56,6 +58,7 @@ describe('VoxAiService', () => {
         { provide: VoxRateLimiter, useValue: rateLimiter },
         { provide: LiturgicalCalendarService, useValue: liturgicalCalendarService },
         { provide: ActivityService, useValue: activityService },
+        { provide: VoxKnowledgeService, useValue: knowledgeService },
       ],
     }).compile();
 
@@ -88,6 +91,7 @@ describe('VoxAiService', () => {
     rateLimiter = { check: jest.fn().mockReturnValue({ allowed: true }) };
     liturgicalCalendarService = { getLiturgicalData: jest.fn().mockResolvedValue(null) };
     activityService = { log: jest.fn().mockResolvedValue(undefined) };
+    knowledgeService = { sectionFor: jest.fn().mockResolvedValue('') };
 
     prisma.conversation.findUnique.mockResolvedValue({
       id: 'c1',
@@ -227,7 +231,7 @@ describe('VoxAiService', () => {
       await service.chat({ message: 'Tudo bem?', conversationId: 'c1' } as any, 'user-1');
 
       expect(prisma.message.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ take: 6 }),
+        expect.objectContaining({ take: 14 }),
       );
 
       const [, payload] = mockedAxios.post.mock.calls[0];
@@ -249,8 +253,12 @@ describe('VoxAiService', () => {
 
       expect(systemContent).toContain('# Identidade');
       expect(systemContent).toContain('# Estilo de resposta ativo: Padrão');
-      // the style block is the last instruction in the prompt
-      expect(systemContent.trimEnd().endsWith('a menos que a pergunta peça.')).toBe(true);
+      // o bloco de estilo vem logo antes das regras inegociáveis de citação, que fecham o prompt
+      const style = systemContent.indexOf('a menos que a pergunta peça.');
+      const rules = systemContent.indexOf('REGRAS INEGOCIÁVEIS');
+      expect(style).toBeGreaterThan(-1);
+      expect(rules).toBeGreaterThan(style);
+      expect(systemContent.trimEnd().endsWith('confirmar com a paróquia.')).toBe(true);
     });
 
     it('tags the token log with the active profile', async () => {
