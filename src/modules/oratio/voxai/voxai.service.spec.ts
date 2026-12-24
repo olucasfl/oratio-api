@@ -253,12 +253,12 @@ describe('VoxAiService', () => {
 
       expect(systemContent).toContain('# Identidade');
       expect(systemContent).toContain('# Estilo de resposta ativo: Padrão');
-      // o bloco de estilo vem logo antes das regras inegociáveis de citação, que fecham o prompt
+      // as regras de citação vêm ANTES do perfil; o estilo continua sendo a última instrução de formato
       const style = systemContent.indexOf('a menos que a pergunta peça.');
       const rules = systemContent.indexOf('REGRAS INEGOCIÁVEIS');
-      expect(style).toBeGreaterThan(-1);
-      expect(rules).toBeGreaterThan(style);
-      expect(systemContent.trimEnd().endsWith('confirmar com a paróquia.')).toBe(true);
+      expect(rules).toBeGreaterThan(-1);
+      expect(style).toBeGreaterThan(rules);
+      expect(systemContent.trimEnd().endsWith('que o texto não traz.)')).toBe(true);
     });
 
     it('tags the token log with the active profile', async () => {
