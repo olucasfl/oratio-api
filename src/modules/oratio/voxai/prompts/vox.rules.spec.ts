@@ -28,6 +28,7 @@ describe('vox.rules', () => {
 
   it('o modo norma proíbe concluir sem frase literal e manda dizer o que o texto não diz', () => {
     expect(VOX_NORM_MODE).toMatch(/O que as fontes não dizem/);
-    expect(VOX_NORM_MODE).toMatch(/PROIBIDO concluir/);
+    expect(VOX_NORM_MODE).toMatch(/PROIBIDO dar um veredito diferente/);
+    expect(VOX_NORM_MODE).toMatch(/RESPOSTA DIRETA/);
   });
 });

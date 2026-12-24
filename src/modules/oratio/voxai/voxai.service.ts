@@ -549,24 +549,23 @@ ${liturgySummarized}
     prayerCatalog
    })
 
-   const response = await axios.post(
-    this.url,
-    {
-     model: this.model,
-     messages:[
-      { role:"system", content: systemPrompt },
-      ...history,
-      { role:"user", content: data.message }
-     ],
-     max_tokens: profile.maxTokens,
-     temperature: pickTemperature(data.message)
-    },
-    {
-     headers: this.headers,
-     httpsAgent: this.httpsAgent,
-     timeout: 30000
-    }
-   )
+   // Pergunta de norma: a resposta final também sai do modelo forte (VOX_ANALYST_MODEL), com fallback se o nome falhar.
+   const finalPayload = {
+    messages:[
+     { role:"system", content: systemPrompt },
+     ...history,
+     { role:"user", content: data.message }
+    ],
+    max_tokens: profile.maxTokens,
+    temperature: pickTemperature(data.message)
+   }
+   const response = normMode
+    ? await this.callAux(finalPayload, 30000)
+    : await axios.post(
+       this.url,
+       { model: this.model, ...finalPayload },
+       { headers: this.headers, httpsAgent: this.httpsAgent, timeout: 30000 }
+      )
 
    const text = response?.data?.choices?.[0]?.message?.content
 
@@ -856,8 +855,9 @@ ${liturgySummarized}
     prayerCatalog
    })
 
+   const strongModel = normMode ? process.env.VOX_ANALYST_MODEL : undefined
    const requestPayload = {
-    model: this.model,
+    model: strongModel || this.model,
     messages:[
      { role:"system", content: systemPrompt },
      ...history,
@@ -891,6 +891,14 @@ ${liturgySummarized}
     // se resolve tentando de novo, então segue pro catch de fora.
     const isTransient = !err.response
 
+    // Nome de modelo inválido em pergunta de norma (4xx, exceto 429): repete já com o modelo padrão.
+    const status = err?.response?.status
+    if(strongModel && strongModel !== this.model && status >= 400 && status < 500 && status !== 429 && !abortController.signal.aborted){
+     this.logger.warn(`[chatStream] VOX_ANALYST_MODEL "${strongModel}" falhou (HTTP ${status}); usando "${this.model}"`)
+     requestPayload.model = this.model
+     openaiResponse = await axios.post(this.url, requestPayload, requestConfig)
+    } else {
+
     if(!isTransient || abortController.signal.aborted){
      throw err
     }
@@ -900,6 +908,7 @@ ${liturgySummarized}
     await new Promise(resolve => setTimeout(resolve, 400))
 
     openaiResponse = await axios.post(this.url, requestPayload, requestConfig)
+    }
    }
 
    let fullText = ""
