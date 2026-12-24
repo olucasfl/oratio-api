@@ -125,21 +125,34 @@ ${evangelho?.texto?.slice(0, 800)}
   return { knowledgeSection, normMode, analysisSection }
  }
 
+ /* Chamada auxiliar (planejador/analista). Se VOX_ANALYST_MODEL estiver errado, inexistente ou sem acesso,
+    a OpenAI responde 4xx: repete UMA vez com o modelo padrão, que já roda em produção. Nunca fica sem resposta
+    por causa de nome de modelo. */
+ private async callAux(payload: any, timeout: number){
+  const configured = process.env.VOX_ANALYST_MODEL
+  const body = { ...payload, model: configured || this.model }
+  try{
+   return await axios.post(this.url, body, { headers: this.headers, httpsAgent: this.httpsAgent, timeout })
+  }catch(err: any){
+   const status = err?.response?.status
+   if(configured && configured !== this.model && status >= 400 && status < 500 && status !== 429){
+    this.logger.warn(`VOX_ANALYST_MODEL "${configured}" falhou (HTTP ${status}); usando "${this.model}" nesta chamada`)
+    return await axios.post(this.url, { ...payload, model: this.model }, { headers: this.headers, httpsAgent: this.httpsAgent, timeout })
+   }
+   throw err
+  }
+ }
+
  private async planSearch(question: string): Promise<string>{
   try{
-   const response = await axios.post(
-    this.url,
-    {
-     model: process.env.VOX_ANALYST_MODEL || this.model,
+   const response = await this.callAux({
      messages:[
       { role:"system", content: PLANNER_SYSTEM },
       { role:"user", content: question }
      ],
      temperature: 0,
      max_tokens: 250
-    },
-    { headers: this.headers, httpsAgent: this.httpsAgent, timeout: 10000 }
-   )
+    }, 10000)
    const plan = parsePlan(response?.data?.choices?.[0]?.message?.content ?? "")
    return plan ? planToQuery(plan) : ""
   }catch(err: any){
@@ -150,19 +163,14 @@ ${evangelho?.texto?.slice(0, 800)}
 
  private async analyzeNorm(question: string, hits: KnowledgeHit[], sourcesSection: string): Promise<string>{
   try{
-   const response = await axios.post(
-    this.url,
-    {
-     model: process.env.VOX_ANALYST_MODEL || this.model,
+   const response = await this.callAux({
      messages:[
       { role:"system", content: ANALYST_SYSTEM },
       { role:"user", content: buildAnalystUser(question, sourcesSection) }
      ],
      temperature: 0,
      max_tokens: 800
-    },
-    { headers: this.headers, httpsAgent: this.httpsAgent, timeout: 15000 }
-   )
+    }, 15000)
    const parsed = parseAnalysis(response?.data?.choices?.[0]?.message?.content ?? "")
    if(!parsed) return ""
    const verified = verifyQuotes(parsed, hits.map(h => ({ ref: h.rec.ref, texto: h.rec.texto })))
