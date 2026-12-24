@@ -1,4 +1,4 @@
-import { VOX_CITATION_RULES, capHistory, pickTemperature } from './vox.rules';
+import { VOX_CITATION_RULES, VOX_NORM_MODE, capHistory, isNormQuestion, pickTemperature } from './vox.rules';
 
 describe('vox.rules', () => {
   it('usa temperatura baixa em pergunta de norma e média no resto', () => {
@@ -16,5 +16,16 @@ describe('vox.rules', () => {
   it('as regras proíbem inventar número e prometer o que não faz', () => {
     expect(VOX_CITATION_RULES).toMatch(/Nunca invente número/);
     expect(VOX_CITATION_RULES).toMatch(/Nunca ofereça/);
+  });
+
+  it('modo norma só liga com fonte recuperada E pergunta de norma', () => {
+    expect(isNormQuestion('Missa de sábado com liturgia de casamento vale como dominical?', true)).toBe(true);
+    expect(isNormQuestion('Missa de sábado com liturgia de casamento vale como dominical?', false)).toBe(false);
+    expect(isNormQuestion('Estou ansioso, pode me ajudar a rezar?', true)).toBe(false);
+  });
+
+  it('o modo norma proíbe concluir sem frase literal e manda dizer o que o texto não diz', () => {
+    expect(VOX_NORM_MODE).toMatch(/O que as fontes não dizem/);
+    expect(VOX_NORM_MODE).toMatch(/PROIBIDO concluir/);
   });
 });
