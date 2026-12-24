@@ -36,7 +36,7 @@ describe('VoxAiService', () => {
   let rateLimiter: { check: jest.Mock };
   let liturgicalCalendarService: { getLiturgicalData: jest.Mock };
   let activityService: { log: jest.Mock };
-  let knowledgeService: { sectionFor: jest.Mock };
+  let knowledgeService: { sectionFor: jest.Mock; hitsFor: jest.Mock };
 
   const ORIGINAL_ENV = process.env;
 
@@ -91,7 +91,7 @@ describe('VoxAiService', () => {
     rateLimiter = { check: jest.fn().mockReturnValue({ allowed: true }) };
     liturgicalCalendarService = { getLiturgicalData: jest.fn().mockResolvedValue(null) };
     activityService = { log: jest.fn().mockResolvedValue(undefined) };
-    knowledgeService = { sectionFor: jest.fn().mockResolvedValue('') };
+    knowledgeService = { sectionFor: jest.fn().mockResolvedValue(''), hitsFor: jest.fn().mockResolvedValue([]) };
 
     prisma.conversation.findUnique.mockResolvedValue({
       id: 'c1',
@@ -243,6 +243,49 @@ describe('VoxAiService', () => {
       expect((payload as any).messages.at(-1)).toEqual({ role: 'user', content: 'Tudo bem?' });
       // DEFAULT profile budget (era 2000 fixo pra todos)
       expect((payload as any).max_tokens).toBe(1500);
+    });
+
+    it('pergunta de norma com fontes: o analista roda primeiro e só citação verificada chega ao prompt final', async () => {
+      const hit = {
+        rec: { documento: 'CDC', ref: 'can. 1248', ordem: 1248, contexto: 'Dos dias festivos', fonte: 'Fonte', texto: 'Cumpre o preceito de participar na Missa quem a ela assiste onde quer que se celebre em rito católico, quer no próprio dia festivo quer na tarde do dia antecedente.' },
+        score: Infinity,
+        explicit: true,
+      };
+      knowledgeService.hitsFor.mockResolvedValue([hit]);
+      mockedAxios.post
+        .mockResolvedValueOnce(aiResponse(JSON.stringify({
+          trechos: [
+            { ref: 'can. 1248', citacao: 'onde quer que se celebre em rito católico' },
+            { ref: 'can. 1248', citacao: 'desde que seja a Missa do domingo' },
+          ],
+          nao_diz: ['que seja necessária a liturgia do domingo'],
+          sustentada: 'Basta assistir à Missa em rito católico no dia ou na véspera.',
+          tem_resposta: true,
+        })))
+        .mockResolvedValueOnce(aiResponse('resposta final'));
+
+      const r = await service.chat({ message: 'Missa de casamento conta como missa dominical?', conversationId: 'c1' } as any, 'user-1');
+
+      expect(r).toEqual({ success: true, response: 'resposta final' });
+      expect(mockedAxios.post).toHaveBeenCalledTimes(2);
+      const [, analyst] = mockedAxios.post.mock.calls[0];
+      expect((analyst as any).temperature).toBe(0);
+      const [, final] = mockedAxios.post.mock.calls[1];
+      const system = (final as any).messages[0].content as string;
+      expect(system).toContain('ANÁLISE VERIFICADA DAS FONTES');
+      expect(system).toContain('onde quer que se celebre em rito católico');
+      expect(system).not.toContain('desde que seja a Missa do domingo'); // citação inventada foi descartada
+      expect(system).toContain('que seja necessária a liturgia do domingo');
+      expect(system).toContain('MODO NORMA');
+    });
+
+    it('se o analista falhar, a resposta segue normalmente (sem análise)', async () => {
+      knowledgeService.hitsFor.mockResolvedValue([{ rec: { documento: 'CDC', ref: 'can. 1248', ordem: 1248, contexto: 'x', fonte: 'f', texto: 'Cumpre o preceito de participar na Missa.' }, score: 9, explicit: false }]);
+      mockedAxios.post.mockRejectedValueOnce(new Error('timeout')).mockResolvedValueOnce(aiResponse('ok'));
+      const r = await service.chat({ message: 'Missa de casamento conta como dominical?', conversationId: 'c1' } as any, 'user-1');
+      expect(r).toEqual({ success: true, response: 'ok' });
+      const [, final] = mockedAxios.post.mock.calls[1];
+      expect((final as any).messages[0].content).not.toContain('ANÁLISE VERIFICADA');
     });
 
     it('builds the system prompt from the identity plus the active profile style block', async () => {

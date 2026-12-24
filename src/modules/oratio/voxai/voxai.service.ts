@@ -11,6 +11,8 @@ import { VOX_APP_MAP, buildLinkGuidance } from "./prompts/app-map"
 import { VOX_CITATION_RULES, VOX_FINAL_REMINDER, VOX_NORM_MODE, isNormQuestion, HISTORY_MESSAGES, capHistory, pickTemperature } from "./prompts/vox.rules"
 import { VoxKnowledgeService } from "./services/vox-knowledge.service"
 import { findInvalidCitations } from "./utils/citation-check"
+import { ANALYST_SYSTEM, buildAnalystUser, formatAnalysisForPrompt, parseAnalysis, verifyQuotes } from "./utils/norm-analysis"
+import { formatKnowledgeSection, type KnowledgeHit } from "./services/vox-knowledge.search"
 import { contentFilter } from "./filters/vox.content-filter"
 import { VoxRateLimiter } from "./guards/vox.rate-limiter"
 import { LiturgicalCalendarService } from "./services/liturgical-calendar.service"
@@ -108,6 +110,42 @@ ${evangelho?.texto?.slice(0, 800)}
     o systemAppend do perfil (quando existe) vai POR ÚLTIMO, como a
     instrução mais recente sobre formato/tom. A identidade continua valendo.
  ========================= */
+
+ /* Etapa 1 de uma pergunta de norma: busca as fontes e, se houver, um analista lê só elas e devolve o que dizem
+    e o que NÃO dizem; as citações são conferidas por código antes de entrar no prompt da resposta. Nunca lança. */
+ private async prepareKnowledge(message: string){
+  const hits: KnowledgeHit[] = (await this.knowledgeService.hitsFor(message)) ?? []
+  const knowledgeSection = formatKnowledgeSection(hits)
+  const normMode = isNormQuestion(message, hits.length > 0)
+  const analysisSection = normMode ? await this.analyzeNorm(message, hits, knowledgeSection) : ""
+  return { knowledgeSection, normMode, analysisSection }
+ }
+
+ private async analyzeNorm(question: string, hits: KnowledgeHit[], sourcesSection: string): Promise<string>{
+  try{
+   const response = await axios.post(
+    this.url,
+    {
+     model: process.env.VOX_ANALYST_MODEL || this.model,
+     messages:[
+      { role:"system", content: ANALYST_SYSTEM },
+      { role:"user", content: buildAnalystUser(question, sourcesSection) }
+     ],
+     temperature: 0,
+     max_tokens: 800
+    },
+    { headers: this.headers, httpsAgent: this.httpsAgent, timeout: 15000 }
+   )
+   const parsed = parseAnalysis(response?.data?.choices?.[0]?.message?.content ?? "")
+   if(!parsed) return ""
+   const verified = verifyQuotes(parsed, hits.map(h => ({ ref: h.rec.ref, texto: h.rec.texto })))
+   return formatAnalysisForPrompt(verified)
+  }catch(err: any){
+   this.logger.warn(`Análise de fontes indisponível: ${err?.message ?? err}`)
+   return ""
+  }
+ }
+
  /* Métrica de alucinação: registra citação numericamente impossível (não altera a resposta). */
  private auditCitations(text: string){
   try{
@@ -127,6 +165,7 @@ ${evangelho?.texto?.slice(0, 800)}
   knowledgeSection?: string
   linkGuidance?: string
   normMode?: boolean
+  analysisSection?: string
  }): string {
 
   const profile = resolveVoxProfile(args.profileKey)
@@ -139,7 +178,7 @@ ${args.liturgySection}${args.knowledgeSection ?? ""}`
   // Ordem: identidade → fontes/mapa/regras → PERFIL (estilo e tamanho) → lembrete curto de rigor.
   // O perfil precisa continuar sendo a última instrução de FORMATO (contrato de vox.prompt.ts); as regras
   // longas vêm antes dele, e só um lembrete de uma linha de citação vem depois.
-  const regras = `${VOX_APP_MAP}${args.linkGuidance ?? ""}${VOX_CITATION_RULES}${args.normMode ? VOX_NORM_MODE : ""}`
+  const regras = `${VOX_APP_MAP}${args.linkGuidance ?? ""}${VOX_CITATION_RULES}${args.normMode ? VOX_NORM_MODE : ""}${args.analysisSection ?? ""}`
   return profile.systemAppend
    ? `${base}${regras}
 
@@ -453,7 +492,7 @@ ${liturgySummarized}
    const profileKey = voxUser?.voxProfile ?? null
    const profile = resolveVoxProfile(profileKey)
 
-   const knowledgeSection = await this.knowledgeService.sectionFor(data.message)
+   const { knowledgeSection, normMode, analysisSection } = await this.prepareKnowledge(data.message)
 
    const systemPrompt = this.buildSystemPrompt({
     profileKey,
@@ -461,7 +500,8 @@ ${liturgySummarized}
     liturgySection,
     knowledgeSection,
     linkGuidance: buildLinkGuidance(history, data.message),
-    normMode: isNormQuestion(data.message, knowledgeSection.length > 0)
+    normMode,
+    analysisSection
    })
 
    const response = await axios.post(
@@ -758,7 +798,7 @@ ${liturgySummarized}
    const profileKey = voxUser?.voxProfile ?? null
    const profile = resolveVoxProfile(profileKey)
 
-   const knowledgeSection = await this.knowledgeService.sectionFor(data.message)
+   const { knowledgeSection, normMode, analysisSection } = await this.prepareKnowledge(data.message)
 
    const systemPrompt = this.buildSystemPrompt({
     profileKey,
@@ -766,7 +806,8 @@ ${liturgySummarized}
     liturgySection,
     knowledgeSection,
     linkGuidance: buildLinkGuidance(history, data.message),
-    normMode: isNormQuestion(data.message, knowledgeSection.length > 0)
+    normMode,
+    analysisSection
    })
 
    const requestPayload = {
