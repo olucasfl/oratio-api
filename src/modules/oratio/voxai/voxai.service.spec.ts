@@ -253,6 +253,7 @@ describe('VoxAiService', () => {
       };
       knowledgeService.hitsFor.mockResolvedValue([hit]);
       mockedAxios.post
+        .mockResolvedValueOnce(aiResponse(JSON.stringify({ termos: ['preceito', 'véspera'], referencias: ['cân. 1248'] }))) // planejador
         .mockResolvedValueOnce(aiResponse(JSON.stringify({
           trechos: [
             { ref: 'can. 1248', citacao: 'onde quer que se celebre em rito católico' },
@@ -267,10 +268,11 @@ describe('VoxAiService', () => {
       const r = await service.chat({ message: 'Missa de casamento conta como missa dominical?', conversationId: 'c1' } as any, 'user-1');
 
       expect(r).toEqual({ success: true, response: 'resposta final' });
-      expect(mockedAxios.post).toHaveBeenCalledTimes(2);
-      const [, analyst] = mockedAxios.post.mock.calls[0];
+      expect(mockedAxios.post).toHaveBeenCalledTimes(3);
+      expect(knowledgeService.hitsFor.mock.calls[0][0]).toContain('cân. 1248'); // a busca recebeu o plano
+      const [, analyst] = mockedAxios.post.mock.calls[1];
       expect((analyst as any).temperature).toBe(0);
-      const [, final] = mockedAxios.post.mock.calls[1];
+      const [, final] = mockedAxios.post.mock.calls[2];
       const system = (final as any).messages[0].content as string;
       expect(system).toContain('ANÁLISE VERIFICADA DAS FONTES');
       expect(system).toContain('onde quer que se celebre em rito católico');
@@ -281,10 +283,10 @@ describe('VoxAiService', () => {
 
     it('se o analista falhar, a resposta segue normalmente (sem análise)', async () => {
       knowledgeService.hitsFor.mockResolvedValue([{ rec: { documento: 'CDC', ref: 'can. 1248', ordem: 1248, contexto: 'x', fonte: 'f', texto: 'Cumpre o preceito de participar na Missa.' }, score: 9, explicit: false }]);
-      mockedAxios.post.mockRejectedValueOnce(new Error('timeout')).mockResolvedValueOnce(aiResponse('ok'));
+      mockedAxios.post.mockRejectedValueOnce(new Error('timeout')).mockRejectedValueOnce(new Error('timeout')).mockResolvedValueOnce(aiResponse('ok'));
       const r = await service.chat({ message: 'Missa de casamento conta como dominical?', conversationId: 'c1' } as any, 'user-1');
       expect(r).toEqual({ success: true, response: 'ok' });
-      const [, final] = mockedAxios.post.mock.calls[1];
+      const [, final] = mockedAxios.post.mock.calls[2];
       expect((final as any).messages[0].content).not.toContain('ANÁLISE VERIFICADA');
     });
 

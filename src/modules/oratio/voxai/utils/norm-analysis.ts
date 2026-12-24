@@ -89,3 +89,42 @@ ANÁLISE VERIFICADA DAS FONTES (feita antes desta resposta; é a ÚNICA base das
 ${linhas.join('\n')}
 Escreva a resposta a partir desta análise. Não afirme exigência, exceção ou proibição que não esteja nas citações verificadas. Se a análise diz que as fontes não decidem, diga exatamente isso.`
 }
+
+
+/*
+ Etapa 0: o modelo forte decide O QUE BUSCAR. A busca por palavras só acha o que a pergunta menciona com as
+ mesmas palavras do texto; o planejador traduz a pergunta em termos do vocabulário oficial e em referências
+ prováveis. Referência errada não faz mal: a busca só a traz se existir, e o analista (etapa 1) diz se ela trata do
+ assunto ou não.
+*/
+export const PLANNER_SYSTEM = `Você ajuda a buscar, nos textos oficiais da Igreja Católica (Código de Direito Canônico, Instrução Geral do Missal Romano, Catecismo da Igreja Católica), os trechos que respondem a uma pergunta.
+Responda SOMENTE com um JSON, sem texto fora dele:
+{
+ "termos": [ "<até 8 palavras do VOCABULÁRIO OFICIAL (ex.: preceito, matrimónio, vigília, Missa ritual, tarde do dia antecedente)>" ],
+ "referencias": [ "<até 5 referências prováveis, ex.: cân. 1248, IGMR 372, CIC 2180>" ]
+}
+Não responda à pergunta. Só indique onde procurar. Se não tiver certeza de uma referência, omita-a.`
+
+export interface SearchPlan {
+  termos: string[]
+  referencias: string[]
+}
+
+export function parsePlan(raw: string): SearchPlan | null {
+  try {
+    const m = raw.match(/\{[\s\S]*\}/)
+    if (!m) return null
+    const j = JSON.parse(m[0])
+    const lista = (x: unknown, max: number) =>
+      Array.isArray(x) ? x.filter((v): v is string => typeof v === 'string' && v.length < 60).slice(0, max) : []
+    const plan = { termos: lista(j.termos, 8), referencias: lista(j.referencias, 5) }
+    return plan.termos.length || plan.referencias.length ? plan : null
+  } catch {
+    return null
+  }
+}
+
+/** Texto que se soma à pergunta para a busca (termos e referências). */
+export function planToQuery(plan: SearchPlan): string {
+  return [...plan.termos, ...plan.referencias].join(' ')
+}
