@@ -8,10 +8,10 @@ import { PrismaService } from "src/prisma/prisma.service"
 import { VoxAiDto } from "./dto/voxai.dto"
 import { VOX_IDENTITY, VOX_PROFILES, VOX_PROFILE_KEYS, resolveVoxProfile } from "./prompts/vox.prompt"
 import { VOX_APP_MAP, buildLinkGuidance } from "./prompts/app-map"
-import { VOX_CITATION_RULES, VOX_FINAL_REMINDER, VOX_NORM_MODE, isNormQuestion, HISTORY_MESSAGES, capHistory, pickTemperature } from "./prompts/vox.rules"
+import { DOCTRINAL_QUESTION, VOX_CITATION_RULES, VOX_FINAL_REMINDER, VOX_NORM_MODE, isNormQuestion, HISTORY_MESSAGES, capHistory, pickTemperature } from "./prompts/vox.rules"
 import { VoxKnowledgeService } from "./services/vox-knowledge.service"
 import { findInvalidCitations } from "./utils/citation-check"
-import { ANALYST_SYSTEM, buildAnalystUser, formatAnalysisForPrompt, parseAnalysis, verifyQuotes } from "./utils/norm-analysis"
+import { ANALYST_SYSTEM, PLANNER_SYSTEM, buildAnalystUser, formatAnalysisForPrompt, parseAnalysis, parsePlan, planToQuery, verifyQuotes } from "./utils/norm-analysis"
 import { formatKnowledgeSection, type KnowledgeHit } from "./services/vox-knowledge.search"
 import { contentFilter } from "./filters/vox.content-filter"
 import { VoxRateLimiter } from "./guards/vox.rate-limiter"
@@ -114,11 +114,38 @@ ${evangelho?.texto?.slice(0, 800)}
  /* Etapa 1 de uma pergunta de norma: busca as fontes e, se houver, um analista lê só elas e devolve o que dizem
     e o que NÃO dizem; as citações são conferidas por código antes de entrar no prompt da resposta. Nunca lança. */
  private async prepareKnowledge(message: string){
-  const hits: KnowledgeHit[] = (await this.knowledgeService.hitsFor(message)) ?? []
+  // Pergunta de norma: o modelo forte planeja a busca (termos oficiais + referências prováveis) antes de procurar.
+  const plano = DOCTRINAL_QUESTION.test(message) ? await this.planSearch(message) : ""
+  const hits: KnowledgeHit[] = plano
+   ? ((await this.knowledgeService.hitsFor(`${message}\n${plano}`, 7)) ?? [])
+   : ((await this.knowledgeService.hitsFor(message)) ?? [])
   const knowledgeSection = formatKnowledgeSection(hits)
   const normMode = isNormQuestion(message, hits.length > 0)
   const analysisSection = normMode ? await this.analyzeNorm(message, hits, knowledgeSection) : ""
   return { knowledgeSection, normMode, analysisSection }
+ }
+
+ private async planSearch(question: string): Promise<string>{
+  try{
+   const response = await axios.post(
+    this.url,
+    {
+     model: process.env.VOX_ANALYST_MODEL || this.model,
+     messages:[
+      { role:"system", content: PLANNER_SYSTEM },
+      { role:"user", content: question }
+     ],
+     temperature: 0,
+     max_tokens: 250
+    },
+    { headers: this.headers, httpsAgent: this.httpsAgent, timeout: 10000 }
+   )
+   const plan = parsePlan(response?.data?.choices?.[0]?.message?.content ?? "")
+   return plan ? planToQuery(plan) : ""
+  }catch(err: any){
+   this.logger.warn(`Planejamento de busca indisponível: ${err?.message ?? err}`)
+   return ""
+  }
  }
 
  private async analyzeNorm(question: string, hits: KnowledgeHit[], sourcesSection: string): Promise<string>{
