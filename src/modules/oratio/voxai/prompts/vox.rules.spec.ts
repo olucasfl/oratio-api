@@ -16,6 +16,8 @@ describe('vox.rules', () => {
   it('as regras proíbem inventar número e prometer o que não faz', () => {
     expect(VOX_CITATION_RULES).toMatch(/Nunca invente número/);
     expect(VOX_CITATION_RULES).toMatch(/Nunca ofereça/);
+    expect(VOX_CITATION_RULES).toMatch(/TEXTO DE VERSÍCULO/);
+    expect(VOX_CITATION_RULES).toMatch(/DÊ o botão na mesma resposta/);
   });
 
   it('modo norma só liga com fonte recuperada E pergunta de norma', () => {
