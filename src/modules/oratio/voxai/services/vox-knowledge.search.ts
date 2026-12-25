@@ -215,7 +215,8 @@ export function formatKnowledgeSection(hits: KnowledgeHit[]): string {
   if (!hits.length) return ''
   const blocos = hits.map((h) => {
     const t = h.rec.texto.length > MAX_TRECHO ? `${h.rec.texto.slice(0, MAX_TRECHO).trimEnd()} […]` : h.rec.texto
-    return `### ${h.rec.ref} — ${h.rec.fonte}\n(${h.rec.contexto})\n${t}`
+    const botao = h.rec.documento === 'BIBLIA' ? `\n(botão desta passagem: oratio:biblia?ref=${h.rec.ref.replace(/ /g, '%20')} — se citar só alguns versículos, acrescente ,v ou ,v-v ao final da ref)` : ''
+    return `### ${h.rec.ref} — ${h.rec.fonte}\n(${h.rec.contexto})\n${t}${botao}`
   })
   return `
 

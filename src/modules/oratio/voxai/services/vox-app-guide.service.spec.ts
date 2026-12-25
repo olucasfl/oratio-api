@@ -1,4 +1,4 @@
-import { VoxAppGuideService, formatPrayerCatalog } from './vox-app-guide.service';
+import { VoxAppGuideService, formatPrayerCatalog, formatRecommendedPrayers } from './vox-app-guide.service';
 
 describe('formatPrayerCatalog', () => {
   it('lista categorias reais com títulos e o link da categoria', () => {
@@ -40,5 +40,14 @@ describe('VoxAppGuideService.findPrayers', () => {
     expect(await svc.findPrayers(['oracao na aflicao', 'Oração inventada'])).toEqual([
       { title: 'Oração na Aflição', category: 'Ansiedade', slug: 'ansiedade' },
     ]);
+  });
+});
+
+describe('formatRecommendedPrayers', () => {
+  it('entrega o botão pronto com o nome exato da categoria', () => {
+    const t = formatRecommendedPrayers([{ title: 'Oração na aflição', category: 'Básicas', slug: 'basicas' }]);
+    expect(t).toContain('[Básicas](oratio:oracao?slug=basicas)');
+    expect(t).toContain('copie exatamente');
+    expect(formatRecommendedPrayers([])).toBe('');
   });
 });
