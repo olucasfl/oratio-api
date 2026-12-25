@@ -27,7 +27,7 @@ export const VOX_FINAL_REMINDER = `
 
 /* Perguntas de norma/disciplina: usam temperatura mais baixa (menos "criatividade"). */
 export const DOCTRINAL_QUESTION =
-  /\b(c[âa]non|c[âa]nones|c[âa]n\.|direito can[ôo]nico|igmr|instru[çc][ãa]o geral|catecismo|cic\b|preceito|obriga[çc][ãa]o|pecado|mortal|venial|sacramento|valid[ao]|licit[ao]|pode(?:m)? (?:ou n[ãa]o|casar|comungar|batizar)|missa de (?:s[áa]bado|vigilia|casamento|crisma)|dominical|jejum|abstin[êe]ncia|dispensa|nulidade|excomunh|indulg[êe]ncia|magist[ée]rio|dogma|doutrina)/i
+  /\b(c[âa]non|c[âa]nones|c[âa]n\.|direito can[ôo]nico|igmr|instru[çc][ãa]o geral|catecismo|cic\b|preceito|obriga[çc][ãa]o|pecado|mortal|venial|sacramento|valid[ao]|licit[ao]|pode(?:m)? (?:ou n[ãa]o|casar|comungar|batizar)|missa de (?:s[áa]bado|vigilia|casamento|crisma)|dominical|missas? rituais?|matrim[ôo]nio|casamento|casar|proibid[ao]s?|permitid[ao]s?|pode(?:m)? celebrar|posso celebrar|solenidade|jejum|abstin[êe]ncia|dispensa|nulidade|excomunh|indulg[êe]ncia|magist[ée]rio|dogma|doutrina)/i
 
 /** 0,2 para norma/doutrina; 0,5 no resto (conversa, acolhimento, orientação de uso do app). */
 export function pickTemperature(message: string): number {
