@@ -237,10 +237,38 @@ describe('UsersService', () => {
         rosariesPrayed: 0,
         lastPrayerDate: null,
         prayerStreak: 0,
+        recentLoginDays: [],
       });
       // conta só-Google: sem senha, com Google ligado
       expect(result.hasPassword).toBe(false);
       expect(result.hasGoogle).toBe(true);
+    });
+
+    it('recentLoginDays: dias de entrada (Brasília), sem repetir e em ordem — sobrevive à sequência quebrada', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        name: 'Maria',
+        email: 'user@example.com',
+        pendingEmail: null,
+        createdAt: new Date(),
+        emailVerified: true,
+        isAdmin: false,
+        password: 'x',
+        spiritualStats: { prayersPrayed: 0, rosariesPrayed: 0, lastPrayerDate: null, prayerStreak: 0 },
+        consecrations: [],
+        completedConsecrationDays: [],
+        linkedAccounts: [],
+        activities: [
+          { createdAt: new Date('2026-12-24T15:00:00Z') },
+          { createdAt: new Date('2026-12-22T01:30:00Z') }, // 21/12 22:30 em Brasília
+          { createdAt: new Date('2026-12-24T20:00:00Z') }, // mesmo dia
+        ],
+      });
+
+      const result = await service.getProfile('user-1');
+
+      expect(result.spiritualProgress.prayerStreak).toBe(0);
+      expect(result.spiritualProgress.recentLoginDays).toEqual(['2026-12-21', '2026-12-24']);
     });
 
     it('reports real stats and consecration progress when they exist', async () => {
@@ -274,6 +302,7 @@ describe('UsersService', () => {
         rosariesPrayed: 3,
         lastPrayerDate,
         prayerStreak: 5,
+        recentLoginDays: [],
       });
       // conta com senha, e o hash NUNCA vaza no retorno
       expect(result.hasPassword).toBe(true);
