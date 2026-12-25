@@ -28,13 +28,13 @@ export function formatPrayerCatalog(cats: PrayerCategoryInfo[]): string {
     linhas.push(linha)
     total += linha.length
   }
-  return `\n\nBIBLIOTECA DE ORAÇÕES DO APP (categorias reais, com os títulos que existem em cada uma). Para indicar uma oração, diga o NOME da oração e o link da categoria dela. Só indique orações que estejam nesta lista. NUNCA escreva o texto da oração: o texto está no app, e o link leva até ele.\n${linhas.join("\n")}`
+  return `\n\nBIBLIOTECA DE ORAÇÕES DO APP (categorias reais, com os títulos que existem em cada uma). Para indicar uma oração, diga o NOME da oração e dê o botão da categoria dela; o texto do botão é o NOME DA CATEGORIA, exatamente como está na lista. Só indique orações que estejam nesta lista. NUNCA escreva o texto da oração: o texto está no app, e o link leva até ele.\n${linhas.join("\n")}`
 }
 
 export function formatRecommendedPrayers(list: { title: string; category: string; slug: string }[]): string {
   if (!list.length) return ""
-  const linhas = list.map((o) => `- "${o.title}" (categoria ${o.category}) — botão: oratio:oracao?slug=${o.slug}`)
-  return `\n\nORAÇÃO ESCOLHIDA PARA ESTA CONVERSA (existe no app e combina com o que a pessoa contou). Indique-a pelo NOME, com o botão, e não escreva o texto dela:\n${linhas.join("\n")}`
+  const linhas = list.map((o) => `- "${o.title}" — botão pronto (copie exatamente): [${o.category}](oratio:oracao?slug=${o.slug})`)
+  return `\n\nORAÇÃO ESCOLHIDA PARA ESTA CONVERSA (existe no app e combina com o que a pessoa contou). Diga o NOME da oração e dê o botão pronto abaixo, sem mudar o texto do botão, e não escreva o texto dela:\n${linhas.join("\n")}`
 }
 
 @Injectable()
