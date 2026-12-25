@@ -1,4 +1,4 @@
-import { VOX_CITATION_RULES, VOX_NORM_MODE, capHistory, isNormQuestion, pickTemperature } from './vox.rules';
+import { DOCTRINAL_QUESTION, VOX_CITATION_RULES, VOX_NORM_MODE, capHistory, isNormQuestion, pickTemperature } from './vox.rules';
 
 describe('vox.rules', () => {
   it('usa temperatura baixa em pergunta de norma e média no resto', () => {
@@ -30,5 +30,12 @@ describe('vox.rules', () => {
     expect(VOX_NORM_MODE).toMatch(/O que as fontes não dizem/);
     expect(VOX_NORM_MODE).toMatch(/PROIBIDO dar um veredito diferente/);
     expect(VOX_NORM_MODE).toMatch(/RESPOSTA DIRETA/);
+  });
+
+  it('perguntas de casamento e Missa ritual entram no modo norma; conversa comum não', () => {
+    expect(DOCTRINAL_QUESTION.test('Posso celebrar um casamento com Missa ritual num domingo da Quaresma?')).toBe(true);
+    expect(DOCTRINAL_QUESTION.test('Qual oração é permitida no matrimônio?')).toBe(true);
+    expect(DOCTRINAL_QUESTION.test('Estou com medo por causa do trabalho')).toBe(false);
+    expect(DOCTRINAL_QUESTION.test('Quero fazer a consagração a Nossa Senhora')).toBe(false);
   });
 });
