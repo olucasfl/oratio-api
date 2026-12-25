@@ -95,4 +95,12 @@ describe('vox-knowledge.search', () => {
     const section = formatKnowledgeSection(search(longo, 'cân. 1'));
     expect(section).toContain('[…]');
   });
+
+  it('passagem da Bíblia vem com a dica do botão (ref com %20); outras fontes não', () => {
+    const bib = { rec: { documento: 'BIBLIA', ref: 'São Mateus 11', ordem: 1, contexto: 'Bíblia', fonte: 'Bíblia Ave-Maria', texto: '[28] Vinde a mim' }, score: Infinity, explicit: true } as any;
+    const cdc = { rec: { documento: 'CDC', ref: 'can. 1248', ordem: 1248, contexto: 'x', fonte: 'Código', texto: 'Cumpre o preceito.' }, score: 9, explicit: false } as any;
+    const t = formatKnowledgeSection([bib, cdc]);
+    expect(t).toContain('oratio:biblia?ref=São%20Mateus%2011');
+    expect(t.match(/botão desta passagem/g)).toHaveLength(1);
+  });
 });

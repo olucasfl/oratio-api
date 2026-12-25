@@ -68,4 +68,10 @@ describe('norm-analysis', () => {
     expect(ANALYST_SYSTEM).toMatch(/compare o caso exato da pergunta/);
     expect(ANALYST_SYSTEM).not.toMatch(/basta assistir à Missa em rito católico no dia/);
   });
+
+  it('a análise manda estruturar em 4 partes, sem orientação solta e sem referência fora das citações', () => {
+    const txt = formatAnalysisForPrompt({ trechos: [], nao_diz: [], sustentada: '', ressalvas: [], tem_resposta: false });
+    expect(txt).toMatch(/4 partes e NADA além delas/);
+    expect(txt).toMatch(/SOMENTE referências/);
+  });
 });
