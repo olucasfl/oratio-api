@@ -35,11 +35,19 @@ describe('VoxAppGuideService.prayerCatalog', () => {
 
 describe('VoxAppGuideService.findPrayers', () => {
   it('só devolve oração que existe no banco, ignorando acento e caixa', async () => {
-    const findMany = jest.fn().mockResolvedValue([{ name: 'Ansiedade', slug: 'ansiedade', prayers: [{ title: 'Oração na Aflição' }] }]);
+    const findMany = jest.fn().mockResolvedValue([{ name: 'Ansiedade', slug: 'ansiedade', prayers: [{ id: 'p1', title: 'Oração na Aflição' }] }]);
     const svc = new VoxAppGuideService({ prayerCategory: { findMany } } as any);
     expect(await svc.findPrayers(['oracao na aflicao', 'Oração inventada'])).toEqual([
-      { title: 'Oração na Aflição', category: 'Ansiedade', slug: 'ansiedade' },
+      { id: 'p1', title: 'Oração na Aflição', category: 'Ansiedade', slug: 'ansiedade' },
     ]);
+  });
+});
+
+describe('formatRecommendedPrayers (id direto)', () => {
+  it('com id, o botão tem o nome da oração e abre a oração direto', () => {
+    const t = formatRecommendedPrayers([{ id: '123e4567-e89b-12d3-a456-426614174000', title: 'Oração na aflição', category: 'Básicas', slug: 'basicas' }]);
+    expect(t).toContain('[Oração na aflição](oratio:oracao?id=123e4567-e89b-12d3-a456-426614174000)');
+    expect(t).toContain('abre a oração direto');
   });
 });
 

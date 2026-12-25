@@ -5,6 +5,8 @@ export interface PrayerCategoryInfo {
   name: string
   slug: string
   titles: string[]
+  /** ids das orações, na mesma ordem de `titles` (para link direto) */
+  ids?: string[]
 }
 
 const MAX_TITLES_POR_CATEGORIA = 15
@@ -31,9 +33,13 @@ export function formatPrayerCatalog(cats: PrayerCategoryInfo[]): string {
   return `\n\nBIBLIOTECA DE ORAÇÕES DO APP (categorias reais, com os títulos que existem em cada uma). Para indicar uma oração, diga o NOME da oração e dê o botão da categoria dela; o texto do botão é o NOME DA CATEGORIA, exatamente como está na lista. Só indique orações que estejam nesta lista. NUNCA escreva o texto da oração: o texto está no app, e o link leva até ele.\n${linhas.join("\n")}`
 }
 
-export function formatRecommendedPrayers(list: { title: string; category: string; slug: string }[]): string {
+export function formatRecommendedPrayers(list: { id?: string; title: string; category: string; slug: string }[]): string {
   if (!list.length) return ""
-  const linhas = list.map((o) => `- "${o.title}" — botão pronto (copie exatamente): [${o.category}](oratio:oracao?slug=${o.slug})`)
+  const linhas = list.map((o) =>
+    o.id
+      ? `- "${o.title}" — botão pronto (copie exatamente; abre a oração direto): [${o.title}](oratio:oracao?id=${o.id})`
+      : `- "${o.title}" — botão pronto (copie exatamente): [${o.category}](oratio:oracao?slug=${o.slug})`,
+  )
   return `\n\nORAÇÃO ESCOLHIDA PARA ESTA CONVERSA (existe no app e combina com o que a pessoa contou). Diga o NOME da oração e dê o botão pronto abaixo, sem mudar o texto do botão, e não escreva o texto dela:\n${linhas.join("\n")}`
 }
 
@@ -49,10 +55,10 @@ export class VoxAppGuideService {
     if (this.cache && Date.now() < this.cache.ate) return this.cache.texto
     try {
       const rows = await this.prisma.prayerCategory.findMany({
-        select: { name: true, slug: true, prayers: { select: { title: true }, orderBy: { title: "asc" } } },
+        select: { name: true, slug: true, prayers: { select: { id: true, title: true }, orderBy: { title: "asc" } } },
         orderBy: { name: "asc" },
       })
-      const cats = rows.map((r) => ({ name: r.name, slug: r.slug, titles: r.prayers.map((p) => p.title) }))
+      const cats = rows.map((r) => ({ name: r.name, slug: r.slug, titles: r.prayers.map((p) => p.title), ids: r.prayers.map((p) => p.id) }))
       const texto = formatPrayerCatalog(cats)
       this.cache = { texto, cats, ate: Date.now() + 10 * 60 * 1000 }
       return texto
@@ -64,16 +70,16 @@ export class VoxAppGuideService {
   }
 
   /** Confere, contra o banco, os títulos que o planejador sugeriu: só volta oração que EXISTE. */
-  async findPrayers(titles: string[]): Promise<{ title: string; category: string; slug: string }[]> {
+  async findPrayers(titles: string[]): Promise<{ id?: string; title: string; category: string; slug: string }[]> {
     await this.prayerCatalog()
     const cats = this.cache?.cats ?? []
-    const out: { title: string; category: string; slug: string }[] = []
+    const out: { id?: string; title: string; category: string; slug: string }[] = []
     for (const t of titles) {
       const alvo = normTitulo(t)
       if (!alvo) continue
       for (const c of cats) {
         const achada = c.titles.find((x) => normTitulo(x) === alvo)
-        if (achada && !out.some((o) => o.title === achada)) out.push({ title: achada, category: c.name, slug: c.slug })
+        if (achada && !out.some((o) => o.title === achada)) out.push({ id: c.ids?.[c.titles.indexOf(achada)], title: achada, category: c.name, slug: c.slug })
       }
     }
     return out.slice(0, 2)
