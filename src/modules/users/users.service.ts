@@ -129,12 +129,31 @@ export class UsersService {
           where: { provider: 'google' },
           select: { id: true },
         },
+        // Dias em que a pessoa entrou no app (LOGIN), últimos 9 dias de
+        // folga: alimenta as 7 bolinhas do Perfil mesmo depois de a
+        // sequência quebrar (as marcas passadas não somem).
+        activities: {
+          where: {
+            type: 'LOGIN',
+            createdAt: { gte: new Date(Date.now() - 9 * 86400000) },
+          },
+          select: { createdAt: true },
+        },
       },
     });
 
   if (!user) {
     throw new NotFoundException("User not found")
   }
+
+  // "YYYY-MM-DD" no fuso de Brasília (o mesmo da sequência), sem repetição.
+  const recentLoginDays = [
+    ...new Set(
+      (user.activities ?? []).map((a) =>
+        a.createdAt.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }),
+      ),
+    ),
+  ].sort()
 
   return {
 
@@ -182,7 +201,11 @@ export class UsersService {
 
     lastPrayerDate: user.spiritualStats?.lastPrayerDate || null,
 
-    prayerStreak: user.spiritualStats?.prayerStreak || 0
+    prayerStreak: user.spiritualStats?.prayerStreak || 0,
+
+    // Dias de entrada recentes ("YYYY-MM-DD", Brasília). Aditivo, sem schema:
+    // só lê `UserActivity`.
+    recentLoginDays,
 
     }
 
