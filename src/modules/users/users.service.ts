@@ -15,6 +15,7 @@ import { MailService } from '../mail/mail.service';
 import { AppType } from 'src/enums/app-type.enum';
 import { AuthService } from '../auth/auth.service';
 import { LEGAL_TERMS_VERSION } from './legal-terms-version';
+import { streakFromDays } from './streak-from-days';
 
 @Injectable()
 export class UsersService {
@@ -201,7 +202,16 @@ export class UsersService {
 
     lastPrayerDate: user.spiritualStats?.lastPrayerDate || null,
 
-    prayerStreak: user.spiritualStats?.prayerStreak || 0,
+    // Nunca menor que a sequência de dias em que a pessoa de fato entrou:
+    // o contador guardado pode ficar para trás e o número não pode discordar
+    // das bolinhas da semana (que vêm dos mesmos registros).
+    prayerStreak: Math.max(
+      user.spiritualStats?.prayerStreak || 0,
+      streakFromDays(
+        recentLoginDays,
+        new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }),
+      ),
+    ),
 
     // Dias de entrada recentes ("YYYY-MM-DD", Brasília). Aditivo, sem schema:
     // só lê `UserActivity`.

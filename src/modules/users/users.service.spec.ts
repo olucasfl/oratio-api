@@ -271,6 +271,35 @@ describe('UsersService', () => {
       expect(result.spiritualProgress.recentLoginDays).toEqual(['2026-12-21', '2026-12-24']);
     });
 
+    it('prayerStreak nunca fica abaixo dos dias seguidos reais (contador atrasado: 2 guardado, 3 dias de entrada)', async () => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-12-26T20:00:00Z'));
+      try {
+        prisma.user.findUnique.mockResolvedValue({
+          id: 'user-1',
+          name: 'Maria',
+          email: 'user@example.com',
+          pendingEmail: null,
+          createdAt: new Date(),
+          emailVerified: true,
+          isAdmin: false,
+          password: 'x',
+          spiritualStats: { prayersPrayed: 0, rosariesPrayed: 0, lastPrayerDate: null, prayerStreak: 2 },
+          consecrations: [],
+          completedConsecrationDays: [],
+          linkedAccounts: [],
+          activities: [
+            { createdAt: new Date('2026-12-24T15:00:00Z') },
+            { createdAt: new Date('2026-12-25T15:00:00Z') },
+            { createdAt: new Date('2026-12-26T15:00:00Z') },
+          ],
+        });
+        const result = await service.getProfile('user-1');
+        expect(result.spiritualProgress.prayerStreak).toBe(3);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     it('reports real stats and consecration progress when they exist', async () => {
       const lastPrayerDate = new Date('2026-01-05');
       prisma.user.findUnique.mockResolvedValue({
