@@ -9,7 +9,7 @@ import { VoxAiDto } from "./dto/voxai.dto"
 import { VOX_IDENTITY, VOX_PROFILES, VOX_PROFILE_KEYS, resolveVoxProfile } from "./prompts/vox.prompt"
 import { VOX_APP_MAP, buildLinkGuidance } from "./prompts/app-map"
 import { CRISE } from "./prompts/app-map"
-import { DOCTRINAL_QUESTION, VOX_CITATION_RULES, VOX_FINAL_REMINDER, VOX_NORM_MODE, isNormQuestion, HISTORY_MESSAGES, capHistory, pickTemperature } from "./prompts/vox.rules"
+import { DOCTRINAL_QUESTION, VOX_CITATION_RULES, VOX_FINAL_REMINDER, VOX_LITURGY_RULES, VOX_NORM_MODE, isNormQuestion, HISTORY_MESSAGES, capHistory, pickTemperature } from "./prompts/vox.rules"
 import { VoxKnowledgeService } from "./services/vox-knowledge.service"
 import { VoxAppGuideService, formatRecommendedPrayers } from "./services/vox-app-guide.service"
 import { findInvalidCitations } from "./utils/citation-check"
@@ -25,7 +25,7 @@ import { ActivityService } from '../activity/activity.service'
 // Só vale acionar o parser/busca de data litúrgica quando a mensagem
 // realmente tem a ver com liturgia — evita forçar o Vox a comentar a
 // liturgia do dia em perguntas que não têm nada a ver com isso.
-const LITURGY_KEYWORDS = /liturgia|evangelho|leituras?\b|santos? do dia|missal|calend[aá]rio lit[uú]rgico|o que a igreja celebra|celebra[cç][aã]o (de|do) (hoje|dia)|que dia lit[uú]rgico/i
+const LITURGY_KEYWORDS = /liturgia|evangelho|leituras?\b|santos? do dia|missal|calend[aá]rio lit[uú]rgico|o que a igreja celebra|celebra[cç][aã]o (de|do) (hoje|dia)|missa d[eoa] (hoje|amanh[ãa]|ontem)|que dia lit[uú]rgico/i
 
 @Injectable()
 export class VoxAiService{
@@ -519,7 +519,7 @@ Data solicitada: ${requestedDateText}
 
 Liturgia EXATA:
 ${liturgySummarized}
-`
+${VOX_LITURGY_RULES}`
    }
 
    /* =========================
@@ -832,7 +832,7 @@ Data solicitada: ${requestedDateText}
 
 Liturgia EXATA:
 ${liturgySummarized}
-`
+${VOX_LITURGY_RULES}`
    }
 
    const voxUser = await this.prisma.user.findUnique({
