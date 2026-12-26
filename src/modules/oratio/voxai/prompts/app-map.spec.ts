@@ -48,4 +48,9 @@ describe('app-map', () => {
       ]),
     ).toEqual(['oratio:terco', 'oratio:catecismo?n=1']);
   });
+
+  it('o mapa do app ensina o ?data= de liturgia e santo', () => {
+    expect(VOX_APP_MAP).toContain('oratio:liturgia?data=');
+    expect(VOX_APP_MAP).toContain('oratio:santo?data=');
+  });
 });

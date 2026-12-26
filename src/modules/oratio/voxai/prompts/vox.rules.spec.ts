@@ -1,4 +1,4 @@
-import { DOCTRINAL_QUESTION, VOX_CITATION_RULES, VOX_NORM_MODE, capHistory, isNormQuestion, pickTemperature } from './vox.rules';
+import { DOCTRINAL_QUESTION, VOX_CITATION_RULES, VOX_LITURGY_RULES, VOX_NORM_MODE, capHistory, isNormQuestion, pickTemperature } from './vox.rules';
 
 describe('vox.rules', () => {
   it('usa temperatura baixa em pergunta de norma e média no resto', () => {
@@ -37,5 +37,13 @@ describe('vox.rules', () => {
     expect(DOCTRINAL_QUESTION.test('Qual oração é permitida no matrimônio?')).toBe(true);
     expect(DOCTRINAL_QUESTION.test('Estou com medo por causa do trabalho')).toBe(false);
     expect(DOCTRINAL_QUESTION.test('Quero fazer a consagração a Nossa Senhora')).toBe(false);
+  });
+
+  it('regras da liturgia: só o campo Liturgia, grau como está escrito e botões com data para outro dia', () => {
+    expect(VOX_LITURGY_RULES).toMatch(/SOMENTE a que consta no campo "Liturgia"/);
+    expect(VOX_LITURGY_RULES).toMatch(/EXATAMENTE como está escrito/);
+    expect(VOX_LITURGY_RULES).toContain('oratio:liturgia?data=AAAA-MM-DD');
+    expect(VOX_LITURGY_RULES).toContain('oratio:santo?data=AAAA-MM-DD');
+    expect(VOX_LITURGY_RULES).toMatch(/Só para hoje/);
   });
 });
