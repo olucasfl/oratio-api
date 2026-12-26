@@ -55,6 +55,11 @@ describe('PrayersService', () => {
       prisma.generalPrayer.findUnique.mockResolvedValue(prayer);
 
       await expect(service.getPrayer('p1')).resolves.toBe(prayer);
+      // inclui o slug da categoria (o app usa no "Voltar")
+      expect(prisma.generalPrayer.findUnique).toHaveBeenCalledWith({
+        where: { id: 'p1' },
+        include: { category: { select: { slug: true } } },
+      });
     });
 
     it('throws NotFoundException when the prayer does not exist', async () => {
