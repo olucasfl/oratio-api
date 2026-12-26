@@ -438,6 +438,8 @@ export class AuthService {
   }
 
   private readonly REFRESH_TTL_MS = 1000 * 60 * 60 * 24 * 180;
+  // refresh token mais novo que isto é reaproveitado em vez de rotacionado
+  private readonly REFRESH_ROTATE_AFTER_MS = 1000 * 60 * 60 * 24 * 30;
 
   private signTokenPair(userId: string, email: string) {
 
@@ -528,6 +530,26 @@ export class AuthService {
     }
 
     const { access_token, refresh_token } = this.signTokenPair(user.id, user.email);
+
+    /*
+    Rotação PREGUIÇOSA do refresh token. Antes ele rotacionava a cada uso
+    (a cada ~15 min de uso do app) e o token antigo morria na hora. Isso
+    derrubava a sessão por corrida inocente: duas abas/PWA renovando ao
+    mesmo tempo, ou a resposta do refresh se perdendo (rede/Render dormindo
+    ou em deploy) — o app ficava com o token velho, o próximo refresh dava
+    401 e a pessoa caía no login "sessão expirou". Agora, enquanto o refresh
+    token tem menos de REFRESH_ROTATE_AFTER_MS de vida, devolve o MESMO
+    token (só o access token é novo) e estende a validade da sessão; passado
+    esse prazo, rotaciona como antes. Sem `iat` (token estranho), rotaciona.
+    */
+    const issuedAtMs = typeof payload.iat === 'number' ? payload.iat * 1000 : null;
+    if (issuedAtMs !== null && Date.now() - issuedAtMs < this.REFRESH_ROTATE_AFTER_MS) {
+      await this.prisma.refreshSession.update({
+        where: { id: session.id },
+        data: { expiresAt: new Date(Date.now() + this.REFRESH_TTL_MS) },
+      });
+      return { access_token, refresh_token: refreshToken };
+    }
 
     /*
     Atualiza a MESMA sessão em vez de apagar e criar outra. O access

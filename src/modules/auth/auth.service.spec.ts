@@ -292,6 +292,46 @@ describe('AuthService', () => {
       expect(prisma.refreshSession.update.mock.calls[0][0].where).toEqual({ id: 'session-1' });
       expect(prisma.refreshSession.create).not.toHaveBeenCalled();
     });
+
+    it('token recente (< 30 dias): devolve o MESMO refresh token, só o access é novo, e estende a sessão', async () => {
+      jwtService.verify.mockReturnValue({
+        sub: 'user-1',
+        email: 'user@example.com',
+        iat: Math.floor(Date.now() / 1000) - 60 * 60 * 24 * 3,
+      });
+      prisma.user.findUnique.mockResolvedValue({ id: 'user-1', email: 'user@example.com' });
+      prisma.refreshSession.findFirst.mockResolvedValue({ id: 'session-1' });
+      jwtService.sign
+        .mockReturnValueOnce('new-access-token')
+        .mockReturnValueOnce('would-be-new-refresh');
+      prisma.refreshSession.update.mockResolvedValue({});
+
+      const result = await service.refresh('current-token');
+
+      expect(result).toEqual({ access_token: 'new-access-token', refresh_token: 'current-token' });
+      const data = prisma.refreshSession.update.mock.calls[0][0].data;
+      expect(data.tokenHash).toBeUndefined(); // hash não muda: o token antigo segue válido
+      expect(data.expiresAt).toBeInstanceOf(Date);
+    });
+
+    it('token com mais de 30 dias: rotaciona como antes', async () => {
+      jwtService.verify.mockReturnValue({
+        sub: 'user-1',
+        email: 'user@example.com',
+        iat: Math.floor(Date.now() / 1000) - 60 * 60 * 24 * 45,
+      });
+      prisma.user.findUnique.mockResolvedValue({ id: 'user-1', email: 'user@example.com' });
+      prisma.refreshSession.findFirst.mockResolvedValue({ id: 'session-1' });
+      jwtService.sign
+        .mockReturnValueOnce('new-access-token')
+        .mockReturnValueOnce('new-refresh-token');
+      prisma.refreshSession.update.mockResolvedValue({});
+
+      const result = await service.refresh('old-token');
+
+      expect(result.refresh_token).toBe('new-refresh-token');
+      expect(prisma.refreshSession.update.mock.calls[0][0].data.tokenHash).toEqual(expect.any(String));
+    });
   });
 
   describe('logout', () => {
