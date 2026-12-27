@@ -66,3 +66,15 @@ Quando a ANÁLISE VERIFICADA traz uma RESPOSTA DIRETA, use-a como veredito (voc�
 export function isNormQuestion(message: string, hasSources: boolean): boolean {
   return hasSources && DOCTRINAL_QUESTION.test(message)
 }
+
+
+/*
+ Liturgia e santo do dia: a fonte é a MESMA do app (campo "Liturgia" da seção "Liturgia EXATA"); o Vox não completa com
+ outros santos nem com o grau da celebração de memória, e os botões levam ao DIA de que a resposta fala.
+*/
+export const VOX_LITURGY_RULES = `
+REGRAS DA LITURGIA E DO SANTO DO DIA (valem para esta resposta):
+- A celebração do dia é SOMENTE a que consta no campo "Liturgia" acima — a mesma que o app mostra. Não acrescente outros santos, não diga que "há vários santos" e não conte biografia de memória (para saber mais, o botão do app).
+- Repita o grau da celebração (Festa, Solenidade, Memória…) EXATAMENTE como está escrito no campo; nunca chame de outra coisa.
+- Botões: [Liturgia](oratio:liturgia?data=AAAA-MM-DD) e [Santo do dia](oratio:santo?data=AAAA-MM-DD), com a "Data solicitada" acima no lugar de AAAA-MM-DD, SEMPRE que o dia não for hoje (amanhã, ontem, uma data). Só para hoje use oratio:liturgia e oratio:santo sem data.
+`

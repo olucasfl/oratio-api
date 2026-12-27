@@ -68,7 +68,9 @@ export class PrayersService {
  async getPrayer(id:string){
 
   const prayer = await this.prisma.generalPrayer.findUnique({
-   where:{ id }
+   where:{ id },
+   // o app usa `category.slug` para o "Voltar" levar à categoria da oração (aditivo)
+   include:{ category:{ select:{ slug:true } } }
   })
 
   if(!prayer){

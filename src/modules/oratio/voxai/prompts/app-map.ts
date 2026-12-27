@@ -26,7 +26,7 @@ COMO GUIAR COM LINKS: o link é um botão que leva a pessoa direto à tela. Form
 - Orações: uma categoria da biblioteca, [Orações de proteção](oratio:oracao?slug=slug-da-lista) — SÓ com slug que esteja em "BIBLIOTECA DE ORAÇÕES DO APP". Para a biblioteca inteira: [Orações](oratio:oracoes)
 - Confissão: [Confissão](oratio:confissao)
 - Terço: [Terço](oratio:terco) ou um específico: oratio:terco?tipo=gozosos | dolorosos | gloriosos | luminosos | sete-dores | coroa-lagrimas | sao-bento | misericordia | sagrado-coracao | sao-jose | sao-miguel | espirito-santo | via-sacra
-- Liturgia do dia: [Liturgia](oratio:liturgia) · Santo do dia: [Santo do dia](oratio:santo)
+- Liturgia do dia: [Liturgia](oratio:liturgia) · Santo do dia: [Santo do dia](oratio:santo). Para outro dia (amanhã, ontem, uma data), acrescente ?data=AAAA-MM-DD: oratio:liturgia?data=2026-12-27 · oratio:santo?data=2026-12-27
 - Consagração a Nossa Senhora: [Consagração](oratio:consagracao); carta de consagração: oratio:carta
 - Quaresma de São Miguel: [Quaresma](oratio:quaresma)
 - Tratado da Verdadeira Devoção: [Tratado](oratio:tratado)
