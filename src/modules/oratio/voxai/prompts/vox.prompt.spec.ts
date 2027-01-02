@@ -14,6 +14,12 @@ describe('vox.prompt', () => {
       expect(VOX_IDENTITY).toContain('# O Ano Litúrgico');
     });
 
+    it('tells the model to answer the current question, not re-answer the previous one', () => {
+      expect(VOX_IDENTITY).toContain('# Foco na pergunta atual');
+      expect(VOX_IDENTITY).toContain('A primeira frase da resposta já trata do que foi perguntado agora');
+      expect(VOX_IDENTITY).toContain('no final');
+    });
+
     it('no longer forces the "daily application / full architecture / final summary" mold', () => {
       expect(VOX_IDENTITY).not.toContain('# Aplicação prática');
       expect(VOX_IDENTITY).not.toContain('# Arquitetura de uma resposta completa');
